@@ -70,7 +70,6 @@ uv run --with selenium==4.55.0 python browser-tests/firefox.py
 ## 依赖与限制
 
 - 工作流依赖本分支/集成分支提供 `tools/package.py` 与 `browser-tests/firefox.py`，以及 `browser-tests/check.mjs` 对「只传浏览器绝对路径」模式的支持；这些脚本和平台适配不在本文件范围内。
-- CI 需要联网拉取 GitHub Actions、uv 锁定依赖、Node 包（`web-ext`、`selenium`）与 Selenium Manager 所需组件；浏览器集成测试本身只访问本地临时页面。
-- 未在 GitHub 托管 runner 上实际执行过本工作流；本版本已在本地完成 YAML 结构/命令字符串校验与 Windows 单 OS 流程复现（pytest、Node、构建、web-ext lint、Chrome/Edge/Firefox）。不同 runner 镜像的浏览器安装位置/版本可能变化，路径解析已覆盖常见位置，缺失 Chrome 或 Firefox 失败时会直接暴露在日志中。
+- [三平台运行记录](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50032676041) 使用合成页面。macOS 的 Chrome、Firefox 和 Edge 均实际运行。Windows 专用启动测试在其他系统上跳过。
 - 不在 CI 中运行真实作品样本、历史升级脚本、推送、发布或任何写权限操作；仅上传构建生成的扩展 ZIP/XPI 供下载检查。
 - 发布包需保留 [MIT 许可证](../LICENSE) 和版权信息。macOS 必须实际运行并通过 Chrome、Firefox 两项集成测试。

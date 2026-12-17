@@ -1,6 +1,6 @@
 # 已知限制与未验证项 / Known Limitations & Unverified Items
 
-本文档对应 Shiye v1.3.0（扩展 1.3.0，Python 1.2.0，Exchange 1.1）。发布前请与 [COMPATIBILITY_REPORT.md](COMPATIBILITY_REPORT.md) 一并阅读。
+本文档对应 Shiye v1.3.0（扩展 1.3.0，Python 1.2.1，Exchange 1.1）。发布前请与 [COMPATIBILITY_REPORT.md](COMPATIBILITY_REPORT.md) 一并阅读。
 
 ## 1. 真实样本与页面覆盖 / Real samples & page coverage
 
@@ -13,7 +13,7 @@
 ## 2. 平台与浏览器 / Platforms & browsers
 
 - **Windows 11 x64** 是唯一实际运行验证的平台：Chrome 159.0.8154.59、Edge 159.0.4402.55、Firefox 159.0（本地 Playwright 缓存构建，未签名临时 XPI）。
-- **macOS / Linux 未在本地实际运行**：共享源码通过静态检查，三 OS GitHub Actions 工作流已准备并本地校验 YAML/命令，但**云端尚未执行**；不同 runner 浏览器路径/版本变化可能导致工作流需调整。
+- **macOS / Ubuntu** 已通过[云端浏览器集成测试](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50032676041)。个人设备、图形界面手动安装、其他 Linux 发行版仍待验证。
 - **Firefox**：仅临时未签名 XPI 测试通过；未验证 Mozilla 正式签名、AMO 发布、重启后临时附加组件保留（重启会移除）、真实工具栏点击、系统下载落盘。正式分发需 Mozilla 签名。
 - **Safari、iOS、Android 及移动端** 本轮不支持。
 - 扩展界面六种语言未经母语人工审校；管理页扩展名称/描述由浏览器固定显示。
@@ -39,7 +39,7 @@
 ## 5. 发布与合规 / Release & compliance
 
 - [MIT](LICENSE) 适用于软件。作品和第三方内容的权利归各自权利人。
-- 本轮未推送、未创建公开仓库、未上传任何制品、未发布商店、未做 Firefox 签名；`dist/` 旧源码 ZIP（0.1.0–1.2.0 及旧 1.3.0 source）含内部文档/机器路径，**不安全，不得直接作为公开源码发布**；请只使用本发布目录中的干净无历史源码 ZIP。
+- 仅提供 GitHub 下载包。Firefox XPI 未签名，仅支持临时加载。
 - 本项目与 AO3/OTW 无隶属关系；请遵守 AO3 条款、自动化访问 FAQ 与当地法律；不要用于绕过访问控制、批量抓取、违规商业生成式 AI 训练或付费分发。
 
 ## 6. 截图与测试证据 / Screenshots & evidence

@@ -1,10 +1,10 @@
 # 拾页 · Chrome / Edge / Firefox
 
-当前扩展版本 **1.3.0**（Manifest V3）。扩展与 Python 工具 1.2.0 共用 AO3 Metadata Exchange 1.1（27 字段），详见 [交换格式](exchange.md)、[隐私说明](../PRIVACY.md)、[安装升级](../INSTALL_UPGRADE.md) 与 [已知限制](../KNOWN_LIMITATIONS.md)。
+当前扩展版本 **1.3.0**（Manifest V3）。扩展与 Python 工具 1.2.1 共用 AO3 Metadata Exchange 1.1（27 字段），详见 [交换格式](exchange.md)、[隐私说明](../PRIVACY.md)、[安装升级](../INSTALL_UPGRADE.md) 与 [已知限制](../KNOWN_LIMITATIONS.md)。
 
 ## 安装（中文）
 
-- **Chrome / Edge**：解压发布包中的 `shiye-1.3.0-chromium.zip` 到固定目录（压缩包根目录直接含 `manifest.json` 等 12 个文件）。打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，选择“加载已解压的扩展”，选中该目录；可固定到工具栏。无需启动 Python 或联网。不要为扩展开启本地文件访问权限或隐身模式访问权限。
+- **Chrome / Edge**：解压发布包中的 `shiye-1.3.0-chromium.zip` 到固定目录（压缩包根目录直接含 `manifest.json` 等 12 个扩展文件和 LICENSE）。打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，选择“加载已解压的扩展”，选中该目录；可固定到工具栏。无需启动 Python 或联网。不要为扩展开启本地文件访问权限或隐身模式访问权限。
 - **Firefox 桌面 140+（未签名测试）**：使用独立临时配置，打开 `about:debugging#/runtime/this-firefox`，选择“临时载入附加组件”，打开 `shiye-1.3.0-firefox-test.xpi`。重启后临时附加组件会被移除；正式分发需要 Mozilla 签名。详见 [Mozilla 临时安装](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) 与 [签名说明](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)。
 - **升级**：先在旧版导出 JSON 备份；Chromium 保留浏览器配置与原加载目录，用新文件覆盖并在扩展管理页“重新加载”，刷新 AO3 页面；Firefox 重新临时载入新版 XPI 后导入备份。不要卸载扩展，以免丢失原 IndexedDB。
 
@@ -36,7 +36,7 @@
 - Firefox：Selenium 4.55.0 + geckodriver 0.37.1 临时载入实际测试 XPI，验证弹窗、管理页、DOM 合成测试、存储、六语言、导出与删除；web-ext 10.10.0 lint 0 错误、1 个 Android 最低版本警告。
 - 截图（`docs/screenshots/`）由隔离 Chrome 真实渲染合成数据生成；弹窗截图的页面识别/采集结果由隔离测试桥接返回合成记录，未访问线上 AO3，未使用真实作品/用户配置。
 
-限制：真实样本仍只有 1 份授权下载版 HTML 与 2 页 Fandom 列表；浏览器验收为授权离线元数据 DOM/合成数据/DOM 测试桥接，不是登录线上页面；未验证真实搜索结果页、真实 EPUB 浏览器页、具名合集真实页；macOS/Linux 未实测；Firefox 正式签名/重启保留/真实工具栏点击/系统下载落盘未验证；六种界面语言未经母语审校。详见 [COMPATIBILITY_REPORT.md](../COMPATIBILITY_REPORT.md)、[KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md)。
+限制：真实样本仍只有 1 份授权下载版 HTML 与 2 页 Fandom 列表；浏览器验收为授权离线元数据 DOM/合成数据/DOM 测试桥接，不是登录线上页面；未验证真实搜索结果页、真实 EPUB 浏览器页、具名合集真实页；macOS/Linux 仅云端自动化验证；Firefox 正式签名/重启保留/真实工具栏点击/系统下载落盘未验证；六种界面语言未经母语审校。详见 [COMPATIBILITY_REPORT.md](../COMPATIBILITY_REPORT.md)、[KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md)。
 
 ---
 
@@ -63,6 +63,6 @@
 
 ## Verification and limits (English)
 
-Local verification on Windows 11 x64 passed for Chrome 159.0.8154.59, Edge 159.0.4402.55 and Firefox 159.0 (unsigned temporary XPI) using isolated profiles: package-independent Chromium checks (12-file unpacked package, 4 synthetic works, six languages, completeness filters, JSON/CSV, clear confirmation), synthetic DOM regressions, and four in-place upgrades (v1.0.0/1.0.1/1.1.0/1.2.0 → 1.3.0). Firefox temporary XPI passed popup/library/DOM/storage/languages/exports/deletion; web-ext 10.10.0 lint reported 0 errors and one Firefox-Android minimum-version warning. Screenshots in `docs/screenshots/` are genuine isolated-Chrome renders of synthetic data; popup capture results use an isolated test bridge returning synthetic records. No live AO3 navigation or real user profile was used.
+Local verification on Windows 11 x64 passed for Chrome 159.0.8154.59, Edge 159.0.4402.55 and Firefox 159.0 (unsigned temporary XPI) using isolated profiles: package-independent Chromium checks (12 extension files plus LICENSE, 4 synthetic works, six languages, completeness filters, JSON/CSV, clear confirmation), synthetic DOM regressions, and four in-place upgrades (v1.0.0/1.0.1/1.1.0/1.2.0 → 1.3.0). Firefox temporary XPI passed popup/library/DOM/storage/languages/exports/deletion; web-ext 10.10.0 lint reported 0 errors and one Firefox-Android minimum-version warning. Screenshots in `docs/screenshots/` are genuine isolated-Chrome renders of synthetic data; popup capture results use an isolated test bridge returning synthetic records. No live AO3 navigation or real user profile was used.
 
-Limits: real samples remain one authorized download HTML and two Fandom listings; browser acceptance uses authorized offline metadata DOM, synthetic data and an isolated test bridge, not live logged-in pages. Real search results, real EPUB browser pages and named-collection live pages are not verified. macOS/Linux are unverified locally; macOS/Linux have not run the GitHub Actions matrix. Firefox signing, restart persistence of temporary add-ons, live toolbar click and system download saving are unverified; six languages have no native-speaker review. See [COMPATIBILITY_REPORT.md](../COMPATIBILITY_REPORT.md) and [KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md).
+Limits: real samples remain one authorized download HTML and two Fandom listings; browser acceptance uses authorized offline metadata DOM, synthetic data and an isolated test bridge, not live logged-in pages. Real search results, real EPUB browser pages and named-collection live pages are not verified. macOS and Ubuntu passed GitHub Actions integration checks. Manual testing on these platforms is pending. Firefox signing, restart persistence of temporary add-ons, live toolbar click and system download saving are unverified; six languages have no native-speaker review. See [COMPATIBILITY_REPORT.md](../COMPATIBILITY_REPORT.md) and [KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md).

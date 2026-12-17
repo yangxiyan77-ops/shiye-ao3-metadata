@@ -8,7 +8,7 @@
 - Firefox 测试包：`tools/package.py` 从同一审计源生成 Chromium ZIP 与 Firefox 未签名测试 XPI；Firefox 清单使用 `options_ui`、`browser_specific_settings.gecko`（固定 ID、`strict_min_version: 140.0`、`data_collection_permissions: none`）。正式分发仍需 Mozilla 签名。
 - 跨平台 CI：新增三 OS（Ubuntu/Windows/macOS）GitHub Actions 工作流，最小权限 `contents: read`、无 secrets、隔离临时配置、仅合成数据，构建并保留扩展产物（上传 `dist/chromium.zip`、`dist/firefox.xpi`，保留 14 天）。
 - 发布文档与证据：双语 README（含隔离浏览器真实渲染的合成数据截图）、隐私说明、第三方许可与依赖清单、安装升级指南、已知限制、兼容性报告、发布说明与 SHA256SUMS；干净无历史公开源码树与 ZIP（不含内部协作文档、历史、配额工具、日志或真实样本）。
-- 运行时数据契约不变：扩展 1.3.0 仍为 27 字段 / Exchange 1.1 / IndexedDB 结构不变 / 权限仍为 `activeTab` 与 `scripting`；Python 仍为 1.2.0。既有 IndexedDB 与六语言偏好原地保留。
+- Python 1.2.1 修复同毫秒保存的快照导出后再次导入时互动指标可能变化的问题。扩展保留 27 字段、Exchange 1.1、IndexedDB 结构、六语言偏好与原有最小权限。
 - 安全修复（1.0.1 起保留）：游客公开页面页眉中的 Log In 控件不再导致误拦截；登录、验证、访问限制、年龄提示与验证码页仍拒绝。
 
 ## 1.2.0 — 2026-12-17 · collections、Exchange 1.1 与完整性界面 / Collections, Exchange 1.1 & completeness UI

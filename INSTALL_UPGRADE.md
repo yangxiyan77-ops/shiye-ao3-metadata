@@ -1,6 +1,6 @@
 # 安装与升级 / Installation & Upgrade
 
-适用于 Shiye v1.3.0 发布包（浏览器扩展 1.3.0，Python 1.2.0）。**操作前先导出全库 JSON 备份**；不要删除原浏览器配置或加载目录。
+适用于 Shiye v1.3.0 发布包（浏览器扩展 1.3.0，Python 1.2.1）。**操作前先导出全库 JSON 备份**；不要删除原浏览器配置或加载目录。
 
 ## 1. Chrome / Edge（Chromium 桌面）
 
@@ -47,9 +47,9 @@
 - [Extension signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)
 - [Data collection permissions](https://extensionworkshop.com/documentation/develop/data-collection-permissions/)
 
-## 3. Python 工具 1.2.0
+## 3. Python 工具 1.2.1
 
-要求 Python 3.11+。本机在 Windows Python 3.14.8 验证；macOS/Linux 设计可运行但本轮未实测。
+要求 Python 3.11+。Windows 本地和三平台 GitHub Actions 已验证，macOS/Linux 尚未手动安装验收。
 
 ### 从 wheel 安装（推荐，已离线验证）
 
@@ -57,16 +57,16 @@ Windows:
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install ao3_metadata_extractor-1.2.0-py3-none-any.whl
+.venv\Scripts\python -m pip install ao3_metadata_extractor-1.2.1-py3-none-any.whl
 .venv\Scripts\python -m ao3meta --help
 .venv\Scripts\python -m ao3meta.menu
 ```
 
-macOS / Linux（未在本轮真实运行）：
+macOS / Linux：
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install ao3_metadata_extractor-1.2.0-py3-none-any.whl
+.venv/bin/python -m pip install ao3_metadata_extractor-1.2.1-py3-none-any.whl
 .venv/bin/python -m ao3meta --help
 .venv/bin/python -m ao3meta.menu
 ```

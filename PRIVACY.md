@@ -1,6 +1,6 @@
 # 隐私说明 / Privacy Statement
 
-适用范围：拾页 · Shiye — AO3 Metadata **浏览器扩展 1.3.0** 与 **Python 工具 1.2.0**。本工具不是 AO3/OTW 官方产品，与 AO3/OTW 无隶属关系。
+适用范围：拾页 · Shiye — AO3 Metadata **浏览器扩展 1.3.0** 与 **Python 工具 1.2.1**。本工具不是 AO3/OTW 官方产品，与 AO3/OTW 无隶属关系。
 
 ## 摘要 / Summary
 
