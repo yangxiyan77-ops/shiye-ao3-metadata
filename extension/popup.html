@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>拾页 · AO3 Metadata</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="popup-page">
+  <svg class="svg-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="i-book" viewBox="0 0 24 24">
+      <path d="M4 5.5c2.4-.8 4.9-.7 7 .4v13c-2.1-1.1-4.6-1.2-7-.4z"/>
+      <path d="M20 5.5c-2.4-.8-4.9-.7-7 .4v13c2.1-1.1 4.6-1.2 7-.4z"/>
+      <path d="M12 5.9V19"/>
+    </symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24">
+      <rect x="4" y="4" width="7" height="7" rx="1.5"/>
+      <rect x="13" y="4" width="7" height="7" rx="1.5"/>
+      <rect x="4" y="13" width="7" height="7" rx="1.5"/>
+      <rect x="13" y="13" width="7" height="7" rx="1.5"/>
+    </symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24">
+      <path d="M4 13.5 6.2 5.8A2 2 0 0 1 8.1 4h7.8a2 2 0 0 1 1.9 1.8L20 13.5"/>
+      <path d="M4 13.5h4.5l1.2 2.1h4.6l1.2-2.1H20v4.7a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2z"/>
+    </symbol>
+    <symbol id="i-table" viewBox="0 0 24 24">
+      <rect x="3.5" y="5" width="17" height="14" rx="2"/>
+      <path d="M3.5 10h17M9 10v9M15 10v9"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 4v10.5"/>
+      <path d="m7.8 10.6 4.2 4.2 4.2-4.2"/>
+      <path d="M5 19.5h14"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h14"/>
+      <path d="m13 6 6 6-6 6"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+      <rect x="5" y="10" width="14" height="10" rx="2"/>
+      <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/>
+    </symbol>
+  </svg>
+
+  <main class="popup-shell" id="popup-app">
+    <header class="popup-header">
+      <div class="brand" aria-label="拾页 AO3 Metadata">
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book"></use></svg>
+        </span>
+        <div>
+          <h1 class="brand-name">拾页</h1>
+          <p class="brand-subtitle">AO3 Metadata</p>
+        </div>
+      </div>
+      <label class="language-picker">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 9h18M3 15h18"/>
+        </svg>
+        <select id="ui-language" data-testid="ui-language" aria-label="界面语言"></select>
+      </label>
+      <button type="button" class="ghost-button" id="open-manager" data-testid="open-manager" aria-label="打开作品管理器">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grid"></use></svg>
+        <span class="sr-only">管理器</span>
+      </button>
+    </header>
+
+    <section class="page-card" aria-labelledby="page-card-title">
+      <p class="eyebrow" id="page-card-title">当前页面</p>
+      <div class="page-status">
+        <span class="page-kind" id="page-kind" data-testid="page-kind">正在识别…</span>
+        <span class="count-badge" aria-live="polite"><span id="page-count" data-testid="page-count">—</span></span>
+      </div>
+      <p class="page-hint" id="page-hint" data-testid="page-hint">支持 AO3 作品详情页、同人圈列表页和搜索结果页。</p>
+      <button type="button" class="primary-button" id="extract" data-testid="extract">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-inbox"></use></svg>
+        <span class="button-label">采集当前页面</span>
+      </button>
+    </section>
+
+    <section class="stats-grid" aria-label="采集统计">
+      <div class="stat-card is-accent">
+        <span class="stat-label">总记录</span>
+        <strong class="stat-value" id="stat-total" data-testid="stat-total">—</strong>
+      </div>
+      <div class="stat-card is-warm">
+        <span class="stat-label">新增</span>
+        <strong class="stat-value" id="stat-added" data-testid="stat-added">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">重复</span>
+        <strong class="stat-value" id="stat-duplicates" data-testid="stat-duplicates">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">失败</span>
+        <strong class="stat-value" id="stat-failed" data-testid="stat-failed">0</strong>
+      </div>
+    </section>
+
+    <div class="status-banner" id="popup-status" data-testid="popup-status" role="status" aria-live="polite" hidden></div>
+
+    <section class="actions-card" aria-labelledby="actions-title">
+      <div class="section-head">
+        <h2 id="actions-title">数据操作</h2>
+        <p class="section-note">备份优先 JSON</p>
+      </div>
+      <div class="action-grid">
+        <button type="button" class="secondary-button wide" id="view-data" data-testid="view-data">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-table"></use></svg>
+          <span>查看数据</span>
+        </button>
+        <button type="button" class="secondary-button" id="export-json" data-testid="export-json" data-format="json">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
+          <span>导出 JSON</span>
+        </button>
+        <button type="button" class="secondary-button" id="export-csv" data-testid="export-csv" data-format="csv">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
+          <span>导出 CSV</span>
+        </button>
+      </div>
+      <div class="actions-footer">
+        <button type="button" class="text-button" id="open-manager-footer" data-testid="open-manager-footer">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow"></use></svg>
+          <span>打开管理器</span>
+        </button>
+      </div>
+    </section>
+
+    <p class="privacy-note">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+      <span>本地处理 · 仅保存作品元数据，不保存正文或原始 HTML</span>
+    </p>
+  </main>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

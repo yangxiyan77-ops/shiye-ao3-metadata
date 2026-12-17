@@ -1,0 +1,53 @@
+"""独立于 HTML 布局，验证来源选择和冲突审计。"""
+from ao3meta.quality import Snapshot, merge_snapshots
+from ao3meta.schema import build
+
+
+def sample(kind, n, time, **values):
+    return Snapshot(build(dict(work_id="42", **values)), kind, n, mtime_ns=time)
+
+
+def test_complements_preserve_zero_false_and_source():
+    full = sample("download", 1, 10, title="A", published_date="2024-02-29",
+                  summary="Full", characters=["A", "B"], completed=False)
+    card = sample("fandom", 2, 20, title="A", summary="F...", hits=0,
+                  characters=["A"], updated_date="2024-03-01")
+    (row, audit), = merge_snapshots([card, full])
+    assert row.published_date == "2024-02-29" and row.updated_date == "2024-03-01"
+    assert row.completed is False and row.hits == 0 and row.comments is None
+    assert row.summary == "Full" and row.characters == ["A", "B"]
+    assert set(audit["conflicts"]) == {"summary", "characters"}
+    assert audit["selected"]["hits"] == 0 and audit["selected"]["summary"] == 1
+    assert "comments" not in audit["selected"]
+
+
+def test_latest_engagement_can_decrease_and_null_does_not_replace():
+    old = sample("detail", 1, 100, hits=9, kudos=2, comments=8, bookmarks=5)
+    new = sample("search", 2, 200, hits=12, comments=0, bookmarks=3)
+    for group in ([new, old], [old, new]):
+        (row, audit), = merge_snapshots(group)
+        assert (row.hits, row.kudos, row.comments, row.bookmarks) == (12, 2, 0, 3)
+        assert set(audit["conflicts"]) == {"comments", "hits", "bookmarks"}
+
+
+def test_tied_save_times_detail_first_then_first_input():
+    a = sample("fandom", 1, 10, hits=1)
+    b = sample("search", 2, 10, hits=2)
+    c = sample("detail", 3, 10, hits=3)
+    assert merge_snapshots([a, b, c])[0][0].hits == 3
+    assert merge_snapshots([b, a])[0][0].hits == 2
+
+
+def test_progress_by_work_date_not_file_time():
+    old = sample("epub", 1, 200, updated_date="2024-04-01", chapters_current=1,
+                 chapters_total=4, completed=False, words=5)
+    new = sample("fandom", 2, 100, updated_date="2024-06-03", chapters_current=4,
+                 chapters_total=4, completed=True, words=40)
+    (row, audit), = merge_snapshots([old, new])
+    assert row.chapters_current == 4 and row.completed is True and row.words == 40
+    assert row.completed_date is None and audit["selected"]["completed"] == 1
+
+
+def test_equal_titles_without_id_do_not_merge():
+    x = Snapshot(build({"title": "X"}), "detail", 1)
+    assert len(merge_snapshots([x, x, sample("fandom", 2, 1, title="X")])) == 3

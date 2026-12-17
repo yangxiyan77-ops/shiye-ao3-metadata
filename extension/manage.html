@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>作品管理 · 拾页 AO3 Metadata</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="manager-page">
+  <svg class="svg-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="i-book" viewBox="0 0 24 24">
+      <path d="M4 5.5c2.4-.8 4.9-.7 7 .4v13c-2.1-1.1-4.6-1.2-7-.4z"/>
+      <path d="M20 5.5c-2.4-.8-4.9-.7-7 .4v13c2.1-1.1 4.6-1.2 7-.4z"/>
+      <path d="M12 5.9V19"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="10.8" cy="10.8" r="6.3"/>
+      <path d="m15.6 15.6 4.4 4.4"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 4v10.5"/>
+      <path d="m7.8 10.6 4.2 4.2 4.2-4.2"/>
+      <path d="M5 19.5h14"/>
+    </symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24">
+      <path d="M12 19.5V9"/>
+      <path d="m7.8 13.2 4.2-4.2 4.2 4.2"/>
+      <path d="M5 4.5h14"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4.5 7h15"/>
+      <path d="M9.5 7V4.8h5V7"/>
+      <path d="m6.5 7 .8 11.2A1.8 1.8 0 0 0 9.1 20h5.8a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/>
+      <path d="M10 11v5M14 11v5"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="m6 6 12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/>
+      <path d="M19.5 4.5v4.2h-4.2"/>
+    </symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24">
+      <path d="M4 13.5 6.2 5.8A2 2 0 0 1 8.1 4h7.8a2 2 0 0 1 1.9 1.8L20 13.5"/>
+      <path d="M4 13.5h4.5l1.2 2.1h4.6l1.2-2.1H20v4.7a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2z"/>
+    </symbol>
+  </svg>
+
+  <main class="manager-shell" id="manager-app">
+    <header class="manager-header">
+      <div class="manager-title-wrap">
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book"></use></svg>
+        </span>
+        <div class="manager-heading">
+          <div class="brand-line">
+            <h1 class="brand-name">拾页</h1>
+            <span class="brand-subtitle">AO3 Metadata</span>
+          </div>
+          <p class="manager-tagline">本地作品元数据管理器 · 只保存结构化元数据</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <label class="language-picker">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 9h18M3 15h18"/>
+          </svg>
+          <select id="ui-language" data-testid="ui-language" aria-label="界面语言"></select>
+        </label>
+        <button type="button" class="secondary-button" id="export-json" data-testid="export-json" data-format="json">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
+          <span>导出筛选 JSON</span>
+        </button>
+        <button type="button" class="secondary-button" id="export-csv" data-testid="export-csv" data-format="csv">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
+          <span>导出筛选 CSV</span>
+        </button>
+        <button type="button" class="secondary-button" id="import-button" data-testid="import-button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"></use></svg>
+          <span>导入备份</span>
+        </button>
+        <input type="file" id="import-file" data-testid="import-file" class="sr-only" accept=".json,application/json" aria-label="选择版本化 JSON 备份文件">
+        <button type="button" class="danger-ghost" id="clear-all" data-testid="clear-all">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
+          <span>清空全部</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="manager-overview" aria-label="记录统计">
+      <span class="overview-stat">共 <strong id="total-count" data-testid="total-count">0</strong></span>
+      <span class="overview-stat">当前显示 <strong id="filtered-count" data-testid="filtered-count">0</strong></span>
+      <span class="overview-stat">已选 <strong id="selected-count" data-testid="selected-count">0</strong></span>
+      <span class="overview-hint">导入按作品编号合并 · 筛选生效时仅导出当前结果</span>
+    </section>
+
+    <section class="coverage" aria-label="元数据完整性">
+      <div class="coverage-heading">
+        <strong>元数据完整性</strong>
+        <span><span>上次采集解析失败</span> <b id="parse-failures">—</b></span>
+      </div>
+      <div class="coverage-actions" id="coverage-actions"></div>
+      <p>统计覆盖整个库。点击数字筛选，点击作品编号打开原页。未提供的字段不计为解析失败。</p>
+    </section>
+
+    <section class="toolbar" aria-label="搜索与筛选">
+      <div class="search-box">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+        <input type="search" id="search-input" data-testid="search-input" placeholder="搜索标题或作者" aria-label="搜索标题或作者" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="filter-box">
+        <label for="fandom-filter">同人圈</label>
+        <select id="fandom-filter" data-testid="fandom-filter">
+          <option value="">全部同人圈</option>
+        </select>
+      </div>
+      <div class="toolbar-actions">
+        <button type="button" class="danger-ghost" id="delete-selected" data-testid="delete-selected" disabled>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
+          <span>删除所选</span>
+        </button>
+        <button type="button" class="secondary-button" id="refresh" data-testid="refresh">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh"></use></svg>
+          <span>刷新</span>
+        </button>
+      </div>
+    </section>
+
+    <p class="toolbar-hint" id="import-hint">导入 AO3 Metadata Exchange 1.0 / 1.1（schema_version 1.0 / 1.1）版本化 JSON 备份，按作品编号合并；不会读取或保存原始页面 HTML。</p>
+
+    <div class="status-banner" id="manager-status" data-testid="manager-status" role="status" aria-live="polite" hidden></div>
+
+    <section class="table-card" aria-label="作品列表">
+      <div class="table-scroll">
+        <table class="works-table" id="works-table" data-testid="works-table">
+          <thead>
+            <tr>
+              <th class="col-select" scope="col">
+                <input type="checkbox" id="select-all" data-testid="select-all" aria-label="选择全部可见记录">
+              </th>
+              <th scope="col">作品</th>
+              <th scope="col">作者</th>
+              <th scope="col">同人圈</th>
+              <th scope="col">进度与数据</th>
+              <th scope="col">更新日期</th>
+              <th scope="col" class="actions-head">操作</th>
+            </tr>
+          </thead>
+          <tbody id="works-body" data-testid="works-body"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="empty-state" data-testid="empty-state" hidden>
+        <span class="empty-mark" aria-hidden="true">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-inbox"></use></svg>
+        </span>
+        <h2 class="empty-title" id="empty-title">还没有保存的作品</h2>
+        <p class="empty-hint" id="empty-hint">在 AO3 页面点击「采集当前页面」后，作品元数据会出现在这里。</p>
+      </div>
+    </section>
+
+    <footer class="manager-footer">
+      <span>隐私优先：仅保存作品元数据，不保存正文或原始 HTML。</span>
+      <span>备份优先使用版本化 JSON；CSV 适合表格查看。</span>
+    </footer>
+  </main>
+
+  <div class="modal-backdrop" id="detail-modal" data-testid="detail-modal" hidden>
+    <section class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">作品详情</p>
+          <h2 class="modal-title" id="detail-title" data-testid="detail-title">作品</h2>
+          <p class="modal-subtitle" id="detail-subtitle"></p>
+        </div>
+        <button type="button" class="icon-button" id="detail-close" data-testid="detail-close" aria-label="关闭详情">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="detail-body" data-testid="detail-body"></div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-button" id="detail-done" data-testid="detail-done">关闭</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="delete-modal" data-testid="delete-modal" hidden>
+    <section class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-desc">
+      <p class="eyebrow">删除确认</p>
+      <h2 class="modal-title" id="delete-title">删除所选记录？</h2>
+      <p id="delete-desc">将删除的作品数 <strong id="delete-count">0</strong><br>此操作无法撤销。</p>
+      <ul class="confirm-list" id="delete-preview" aria-label="待删除作品"></ul>
+      <div class="modal-actions">
+        <button type="button" class="secondary-button" id="delete-cancel" data-testid="delete-cancel">取消</button>
+        <button type="button" class="danger-button" id="delete-confirm" data-testid="delete-confirm">确认删除</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="clear-modal" data-testid="clear-modal" hidden>
+    <section class="modal-card" id="clear-dialog" role="alertdialog" aria-modal="true" aria-labelledby="clear-title" aria-describedby="clear-desc">
+      <div id="clear-step-one">
+        <p class="eyebrow">清空全部</p>
+        <h2 class="modal-title" id="clear-title">要清空全部记录吗？</h2>
+        <p id="clear-desc">已保存作品数 <strong id="clear-total">0</strong><br>清空后本地将不保留任何作品记录。</p>
+        <p class="privacy-hint">如需保留数据，请先取消并导出 JSON 备份。</p>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" id="clear-cancel-one" data-testid="clear-cancel">取消</button>
+          <button type="button" class="danger-ghost" id="clear-next" data-testid="clear-next">继续</button>
+        </div>
+      </div>
+      <div id="clear-step-two" hidden>
+        <p class="eyebrow eyebrow-danger">再次确认</p>
+        <h2 class="modal-title" id="clear-title-two">确认永久清空全部记录？</h2>
+        <p id="clear-desc-two">这是第二次确认：全部作品元数据将立即删除且不可恢复。</p>
+        <p class="privacy-hint">建议先导出 JSON 备份再执行清空。</p>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" id="clear-back" data-testid="clear-back">返回</button>
+          <button type="button" class="danger-button" id="clear-confirm" data-testid="clear-confirm">确认清空全部</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="manage.js"></script>
+</body>
+</html>

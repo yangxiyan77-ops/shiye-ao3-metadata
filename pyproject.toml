@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ao3-metadata-extractor"
+version = "1.2.0"
+license = "MIT"
+license-files = ["LICENSE"]
+description = "Extract AO3 metadata from local files and opt-in public URLs"
+requires-python = ">=3.11"
+dependencies = [
+    "beautifulsoup4>=4.12,<5",
+    "defusedxml>=0.7,<1",
+    "protego>=0.4,<1",
+]
+
+[project.scripts]
+ao3meta = "ao3meta.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]

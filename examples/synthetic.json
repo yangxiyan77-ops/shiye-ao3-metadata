@@ -1,0 +1,55 @@
+[
+  {
+    "work_id": "987654321012",
+    "source_url": "https://archiveofourown.org/works/987654321012",
+    "title": "星图 · Synthetic",
+    "authors": [
+      "示例甲",
+      "Sample β"
+    ],
+    "fandoms": [
+      "测试宇宙",
+      "Sample Galaxy"
+    ],
+    "rating": "General Audiences",
+    "archive_warnings": [
+      "No Archive Warnings Apply"
+    ],
+    "categories": [
+      "Gen",
+      "Other"
+    ],
+    "relationships": [
+      "甲 & 乙"
+    ],
+    "characters": [
+      "甲",
+      "乙"
+    ],
+    "additional_tags": [
+      "Map, Charts",
+      "友谊"
+    ],
+    "language": "中文",
+    "published_date": "2025-01-02",
+    "updated_date": "2025-01-05",
+    "completed_date": null,
+    "words": 1234,
+    "chapters_current": 2,
+    "chapters_total": null,
+    "completed": false,
+    "series": [
+      "虚构系列"
+    ],
+    "summary": "合成元数据示例，不对应真实作品。",
+    "kudos": null,
+    "hits": null,
+    "bookmarks": null,
+    "comments": null,
+    "extracted_at": "2026-12-17T05:49:08+00:00",
+    "collections": [
+      "虚构合集, A",
+      "Été · 星"
+    ]
+  }
+]
