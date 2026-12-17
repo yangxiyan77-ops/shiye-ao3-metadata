@@ -57,12 +57,14 @@ def _combine(group: list[Snapshot]) -> tuple[Metadata, dict]:
     for s in group:
         row = s.row
         trust = _TRUST.get(s.kind, 0)
+        # 排序与 exchange.json 和浏览器统一到毫秒，审计仍保留原始纳秒。
+        captured_ms = s.mtime_ns // 1_000_000
         score = (trust, -len(issues(row)), sum(getattr(row, k) is not None for k in FIELDS),
-                 s.mtime_ns)
+                 captured_ms)
         static.append(score)
         progress.append((max(row.updated_date or "", row.completed_date or ""), score))
         # 本地重新解析时间不能证明快照新旧。文件修改时间只作保存时间的近似值。
-        dynamic.append((s.mtime_ns, s.kind == "detail", trust))
+        dynamic.append((captured_ms, s.kind == "detail", trust))
 
     selected, data, conflicts = {}, {}, []
     for key in FIELDS:

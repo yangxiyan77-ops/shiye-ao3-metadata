@@ -1,6 +1,7 @@
 """跨来源和升级回归。输入仅为合成样本。"""
 import csv
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -47,6 +48,24 @@ def test_original_requirements_and_supplement(tmp_path):
     assert json.loads(exported["collections"]) == NAMES
     restored = run_bundle([folder/"exchange.json"], tmp_path)
     assert read(restored/"library.json") == [row]
+
+
+@pytest.mark.parametrize(("offset_ns", "expected_hits"), [(900_000, 13), (1_000_000, 0)])
+def test_exchange_preserves_millisecond_ranking(tmp_path, offset_ns, expected_hits):
+    # 同毫秒详情优先。跨毫秒时，新的列表页可以把点击数更新为零。
+    detail = tmp_path / "detail.html"
+    listing = tmp_path / "list.html"
+    base = 1_700_000_000_000_000_000
+    for path, offset in [(detail, 100_000), (listing, offset_ns)]:
+        path.write_bytes((SHARED / path.name).read_bytes())
+        os.utime(path, ns=(base, base + offset))
+    original = run_bundle([listing, detail], tmp_path)
+    row, = read(original / "library.json")
+    restored = run_bundle([original / "exchange.json"], tmp_path)
+    assert read(restored / "library.json") == [row]
+    assert row["hits"] == expected_hits
+    audit, = read(original / "library.sources.json")["records"]
+    assert audit["sources"][0]["mtime_ns"] == listing.stat().st_mtime_ns
 
 
 def test_named_links_and_hidden_collection_metadata():

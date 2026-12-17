@@ -3,8 +3,8 @@ from ao3meta.quality import Snapshot, merge_snapshots
 from ao3meta.schema import build
 
 
-def sample(kind, n, time, **values):
-    return Snapshot(build(dict(work_id="42", **values)), kind, n, mtime_ns=time)
+def sample(kind, n, time_ms, **values):
+    return Snapshot(build(dict(work_id="42", **values)), kind, n, mtime_ns=time_ms * 1_000_000)
 
 
 def test_complements_preserve_zero_false_and_source():

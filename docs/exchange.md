@@ -2,7 +2,7 @@
 
 UTF-8 JSON 对象，schema_version 导出为字符串 "1.1"，导入兼容 "1.0"，snapshots 为观测记录数组。每次观测的必填项为 kind（fandom、search、detail、download、epub 或 import）、captured_at 和 record。详见 [合成数据](../shared/example.json) 与 [对应列表](../shared/list.html)。
 
-record 为 27 个字段，未知值一律 null。work_id 是正整数的十进制字符串，source_url 为 https://archiveofourown.org/works/ 加该 ID。无可靠 ID 的本地单篇可保留在 Python 主表，不进入可交换集合。标题、分级、语言、摘要为文本。authors、fandoms、archive_warnings、categories、relationships、characters、additional_tags、series、collections 为有序去重文本数组。words、chapters_current、chapters_total、kudos、hits、bookmarks、comments 为非负安全整数。completed 为布尔值。published_date、updated_date、completed_date 使用 YYYY-MM-DD，不相互补写。extracted_at 是程序实际提取的 UTC 时间，captured_at 为浏览器实际观测时间或本地文件修改时间的近似值。两者使用 ISO 8601 UTC，精度到秒或毫秒。
+record 为 27 个字段，未知值一律 null。work_id 是正整数的十进制字符串，source_url 为 https://archiveofourown.org/works/ 加该 ID。无可靠 ID 的本地单篇可保留在 Python 主表，不进入可交换集合。标题、分级、语言、摘要为文本。authors、fandoms、archive_warnings、categories、relationships、characters、additional_tags、series、collections 为有序去重文本数组。words、chapters_current、chapters_total、kudos、hits、bookmarks、comments 为非负安全整数。completed 为布尔值。published_date、updated_date、completed_date 使用 YYYY-MM-DD，不相互补写。extracted_at 是程序实际提取的 UTC 时间，captured_at 为浏览器实际观测时间或本地文件修改时间的近似值。两者使用 ISO 8601 UTC，精度到秒或毫秒。合并时以毫秒比较快照，舍去不足一毫秒的部分。互动指标在同毫秒优先采用详情页，跨毫秒采用较新非空值。审计记录保留原文件的纳秒时间。
 
 还原数据时重放快照并重新按 ID 合并，不能把重叠快照相加。数组格式 library.json 用于分析，不携带原始来源。优先用版本化交换文件备份。交换文件含作者和摘要，请自行保管。
 
