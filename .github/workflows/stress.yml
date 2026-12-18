@@ -1,0 +1,62 @@
+name: Offline library stress
+on:
+  push:
+    branches: ['ci/perf-77807d4']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    name: ${{ matrix.os }} / synthetic library
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run isolated extension benchmarks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          uname -sm > results/platform.txt
+          node -v >> results/platform.txt
+          if [[ "$RUNNER_OS" = macOS ]]; then
+            sw_vers >> results/platform.txt
+            chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+            edge='/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+          else
+            cat /etc/os-release >> results/platform.txt
+            chrome="$(command -v google-chrome || command -v google-chrome-stable)"
+            edge="$(command -v microsoft-edge || command -v microsoft-edge-stable || true)"
+          fi
+          cat results/platform.txt
+          status=0
+          for name in chrome edge; do
+            bin="${!name}"
+            if [[ ! -x "$bin" ]]; then
+              echo "$name unavailable" | tee -a results/platform.txt
+              if [[ "$name" = chrome ]]; then status=1; fi
+              continue
+            fi
+            node browser-tests/run-stress.mjs "$bin" "$name" || status=1
+          done
+          exit "$status"
+      - name: Preserve measurements even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stress-${{ matrix.os }}
+          path: results/
+          retention-days: 7
+          if-no-files-found: error
+
