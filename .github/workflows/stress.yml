@@ -16,11 +16,15 @@ jobs:
         include:
           - os: ubuntu-latest
             browser: chrome
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             browser: edge
           - os: macos-15
             browser: chrome
           - os: macos-15
+            browser: edge
+          - os: macos-15-intel
+            browser: chrome
+          - os: macos-15-intel
             browser: edge
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -62,7 +66,13 @@ jobs:
             fi
           fi
           echo "Testing $bin"
-          node browser-tests/run-stress.mjs "$bin" "$name"
+          node -e 'console.log("Memory before stress", require("node:os").freemem(), require("node:os").totalmem())'
+          # Try the largest data set on a fresh runner. Keep the memory guard and
+          # test storage and smaller sizes even when that scale cannot run.
+          large=0
+          node browser-tests/run-stress.mjs "$bin" "$name" 50000 || large=$?
+          node browser-tests/run-stress.mjs "$bin" "$name" 5000 10000 storage
+          exit "$large"
       - name: Preserve measurements even on failure
         if: always()
         uses: actions/upload-artifact@v4
