@@ -9,11 +9,19 @@ permissions:
 
 jobs:
   stress:
-    name: ${{ matrix.os }} / synthetic library
+    name: ${{ matrix.os }} / ${{ matrix.browser }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        include:
+          - os: ubuntu-latest
+            browser: chrome
+          - os: ubuntu-latest
+            browser: edge
+          - os: macos-15
+            browser: chrome
+          - os: macos-15
+            browser: edge
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -40,22 +48,26 @@ jobs:
             edge="$(command -v microsoft-edge || command -v microsoft-edge-stable || true)"
           fi
           cat results/platform.txt
-          status=0
-          for name in chrome edge; do
-            bin="${!name}"
-            if [[ ! -x "$bin" ]]; then
-              echo "$name unavailable" | tee -a results/platform.txt
-              if [[ "$name" = chrome ]]; then status=1; fi
-              continue
+          name='${{ matrix.browser }}'
+          bin="${!name}"
+          if [[ -z "$bin" || ! -x "$bin" ]]; then
+            echo "::error::$name is not installed on this image"
+            exit 1
+          fi
+          if [[ "$RUNNER_OS" = Linux ]]; then
+            readlink -f "$bin"
+            "$bin" --version
+            if [[ "$name" = edge && -x /opt/microsoft/msedge/msedge ]]; then
+              bin=/opt/microsoft/msedge/msedge
             fi
-            node browser-tests/run-stress.mjs "$bin" "$name" || status=1
-          done
-          exit "$status"
+          fi
+          echo "Testing $bin"
+          node browser-tests/run-stress.mjs "$bin" "$name"
       - name: Preserve measurements even on failure
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: stress-${{ matrix.os }}
+          name: stress-${{ matrix.os }}-${{ matrix.browser }}
           path: results/
           retention-days: 7
           if-no-files-found: error

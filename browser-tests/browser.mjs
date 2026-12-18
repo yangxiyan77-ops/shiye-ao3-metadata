@@ -12,7 +12,7 @@ export async function start(exe, profile = mkdtempSync(join(tmpdir(),'ao3-check-
   const child = spawn(exe, ['--headless=new','--user-data-dir='+profile,
     '--remote-debugging-pipe','--enable-unsafe-extension-debugging',
     '--disable-background-networking','--disable-sync','--no-first-run',
-    '--no-default-browser-check','about:blank'], {windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
+    '--no-default-browser-check','about:blank'], {windowsHide:true,stdio:['ignore','ignore','inherit','pipe','pipe']});
   const waiting = new Map();
   let index=0, buffer='';
   const decoder=new StringDecoder('utf8');
