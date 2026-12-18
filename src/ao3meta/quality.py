@@ -1,6 +1,7 @@
 """单条记录的质量检查与按作品编号分组的快照合并。"""
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from .schema import FIELDS, Metadata
 
@@ -46,6 +47,17 @@ class Snapshot:
         return info
 
 
+def _utc_instant(value: str) -> datetime:
+    """按 UTC 瞬间比较采集时间；无效或缺失值排在有效时间之前。"""
+    try:
+        moment = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return datetime.min.replace(tzinfo=timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
 _ENGAGEMENT = {"hits", "comments", "bookmarks", "kudos"}
 _PROGRESS = {"words", "chapters_current", "chapters_total", "completed", "updated_date"}
 _TRUST = {"detail": 3, "download": 3, "epub": 2, "fandom": 1, "search": 1}
@@ -85,7 +97,9 @@ def _combine(group: list[Snapshot]) -> tuple[Metadata, dict]:
         if any(getattr(group[i].row, key) != value for i in choices):
             conflicts.append(key)
 
-    data["extracted_at"] = max(s.row.extracted_at for s in group)
+    data["extracted_at"] = max(
+        (s.row.extracted_at for s in group), key=_utc_instant
+    )
     merged = Metadata(**data)
     return merged, dict(work_id=merged.work_id, sources=[s.source() for s in group],
                         selected=selected, conflicts=conflicts)

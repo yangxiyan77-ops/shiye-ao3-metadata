@@ -1,5 +1,5 @@
-import { openLibrary, inspectPage, collectPage, listWorks, exportWorks } from './api.js';
-import { locale, setupLanguage, t } from './i18n.js';
+import { openLibrary, inspectPage, collectPage, countWorks, exportWorks } from './api.js';
+import { errorText, locale, setupLanguage, t } from './i18n.js';
 
 const KIND_META = Object.freeze({
   fandom: { label: '同人圈列表', hint: '已识别同人圈列表页，可采集当前页展示的作品。' },
@@ -54,11 +54,7 @@ function formatCount(value) {
 }
 
 function errorMessage(error) {
-  if (error && typeof error.message === 'string' && error.message.trim()) {
-    return t(error.message.trim());
-  }
-  if (typeof error === 'string' && error.trim()) return t(error.trim());
-  return t('未知错误');
+  return errorText(error);
 }
 
 let statusText = () => '';
@@ -148,8 +144,7 @@ async function handleExtract() {
       total = toCount(result.total);
     } else {
       try {
-        const rows = await listWorks();
-        total = Array.isArray(rows) ? rows.length : state.total;
+        total = await countWorks();
       } catch (error) {
         total = state.total;
       }
@@ -216,9 +211,7 @@ async function init() {
     setStatus(() => t('无法识别当前页面') + ' · ' + errorMessage(error), 'error');
   }
   try {
-    const rows = await listWorks();
-    const list = Array.isArray(rows) ? rows : [];
-    renderTotal(list.length);
+    renderTotal(await countWorks());
   } catch (error) {
     state.total = 0;
     if (el.total) el.total.textContent = '—';

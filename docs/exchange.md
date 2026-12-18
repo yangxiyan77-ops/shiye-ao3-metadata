@@ -17,3 +17,5 @@ The extension manager JSON backup is accepted directly by Python `--bundle`; Pyt
 旧版 26 列记录补 collections=null。只有从旧版升级且缺合集的 detail 快照可带额外的顶层快照属性 `legacy_schema: "1.0"`，不占作品字段。新详情无此标记，合并后即可分别判断“未检查”与“快照未提供”。1.1 备份的 record 必须包含全部 27 项。旧客户端不保证能打开新备份。
 
 Exchange 1.1 appends nullable collections to the 26 original columns. Each collection name is one string, even when it contains commas. Upgraded detail snapshots carry legacy_schema "1.0" until superseded for coverage purposes by a current detail capture. Both clients read legacy 1.0 backups and identified row arrays. Use Exchange for full provenance.
+
+扩展内部 IndexedDB 可以使用紧凑无损存储格式共享同一作品的重复观测内容，但导出的 Exchange JSON 仍保持完整 1.1 快照、来源与原始时间，可无损回导。旧版扩展无法直接读取新内部存储格式；降级前请先导出完整 JSON，并在独立浏览器配置中通过完整 Exchange 备份恢复。

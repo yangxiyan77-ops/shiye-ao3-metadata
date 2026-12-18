@@ -246,6 +246,12 @@ test('manager HTML has responsive table, search, fandom filter, details, confirm
       'export-json',
       'export-csv',
       'refresh',
+      'pagination',
+      'page-prev',
+      'page-next',
+      'page-numbers',
+      'page-summary',
+      'selection-hint',
       'manager-status',
       'total-count',
       'filtered-count',
@@ -257,6 +263,7 @@ test('manager HTML has responsive table, search, fandom filter, details, confirm
       'detail-close',
       'detail-done',
       'delete-modal',
+      'delete-scope',
       'delete-cancel',
       'delete-confirm',
       'clear-modal',
@@ -274,6 +281,14 @@ test('manager HTML has responsive table, search, fandom filter, details, confirm
   assert.match(manageHtml, /placeholder="搜索标题或作者"/);
   assert.match(manageHtml, /<label for="fandom-filter">同人圈<\/label>/);
   assert.match(manageHtml, /<input type="file" id="import-file"[^>]*accept="\.json,application\/json"/);
+  assert.match(manageHtml, /<nav\b[^>]*id="pagination"/);
+  assert.match(manageHtml, /<button[^>]*id="page-prev"/);
+  assert.match(manageHtml, /<button[^>]*id="page-next"/);
+  assert.match(manageHtml, /id="page-numbers"/);
+  assert.match(manageHtml, /id="page-summary"/);
+  assert.match(manageHtml, /id="select-all"[^>]*aria-label="选择筛选结果全部记录"/);
+  assert.match(manageHtml, /id="selection-hint"/);
+  assert.match(manageHtml, /id="delete-scope"/);
   assert.match(manageHtml, /role="dialog"/);
   assert.ok((manageHtml.match(/role="alertdialog"/g) || []).length >= 2);
   assert.ok(hasId(manageHtml, 'clear-step-one'));
@@ -288,14 +303,21 @@ test('manager HTML has responsive table, search, fandom filter, details, confirm
 
 test('CSS delivers warm paper editorial theme, deep teal + amber accents and 375px popup', () => {
   assert.match(css, /:root\s*\{[\s\S]*--paper:[\s\S]*--ink:[\s\S]*--teal:[\s\S]*--amber:/);
-  assert.match(css, /\.popup-page\s*\{[^}]*\bwidth:\s*375px;/s);
-  assert.match(css, /\.popup-shell\s*\{[^}]*\bwidth:\s*375px;/s);
+  assert.match(css, /\.popup-page\s*\{[^}]*\bmax-width:\s*375px;/s);
+  assert.match(css, /\.popup-shell\s*\{[^}]*\bmax-width:\s*375px;/s);
+  assert.doesNotMatch(css, /\.popup-(?:page|shell)\s*\{[^}]*\bmin-width:\s*375px;/s);
+  assert.doesNotMatch(css, /\.popup-(?:page|shell)\s*\{[^}]*\boverflow-x:\s*hidden/s);
+  assert.match(css, /\.popup-header\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.match(css, /\.action-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(css, /\.popup-page button\s*\{[^}]*white-space:\s*normal/s);
   assert.match(css, /--font-serif:/);
   assert.match(css, /--font-sans:/);
   assert.match(css, /\.primary-button\s*\{/);
   assert.match(css, /\.secondary-button\s*\{/);
   assert.match(css, /\.status-banner\.is-error\s*\{/);
   assert.match(css, /\.works-table\s*\{/);
+  assert.match(css, /\.pagination\s*\{/);
+  assert.match(css, /\.page-button\s*\{/);
   assert.match(css, /\.modal-backdrop\s*\{/);
   assert.match(css, /\.detail-grid\s*\{/);
   assert.match(css, /\[hidden\]\s*\{[^}]*display:\s*none/s);
@@ -314,14 +336,14 @@ test('popup JS uses API and localization modules and awaits every API action', (
   assert.deepEqual(imports.map(m => m[2]), ['./api.js', './i18n.js']);
   assert.equal(imports[0][2], './api.js');
   const named = imports[0][1].replace(/[{}]/g, '').split(',').map((item) => item.trim()).filter(Boolean);
-  for (const name of ['inspectPage', 'collectPage', 'listWorks', 'exportWorks']) {
+  for (const name of ['inspectPage', 'collectPage', 'countWorks', 'exportWorks']) {
     assert.ok(named.includes(name), `popup.js 应导入 ${name}`);
   }
   assert.doesNotMatch(popupJs, /\brequire\s*\(/);
   assert.doesNotMatch(popupJs, /\bimport\s*\(/);
   assert.match(popupJs, /await\s+inspectPage\s*\(/);
   assert.match(popupJs, /await\s+collectPage\s*\(/);
-  assert.match(popupJs, /await\s+listWorks\s*\(/);
+  assert.match(popupJs, /await\s+countWorks\s*\(/);
   assert.match(popupJs, /await\s+exportWorks\('json',\s*undefined\)/);
   assert.match(popupJs, /await\s+exportWorks\('csv',\s*undefined\)/);
   assert.match(popupJs, /'json'/);
@@ -377,8 +399,15 @@ test('manager JS covers all 27 metadata fields and safe DOM rendering primitives
   assert.match(manageJs, /function handleExport\(/);
   assert.match(manageJs, /titleOf\(record\)/);
   assert.match(manageJs, /authorsOf\(record\)\.join/);
-  assert.match(manageJs, /fandomsOf\(record\)\.includes\(state\.fandom\)/);
+  assert.match(manageJs, /entry\.fandoms\.includes\(state\.fandom\)/);
   assert.match(manageJs, /\.includes\(query\)/);
+  assert.match(manageJs, /const PAGE_SIZE = 100;/);
+  assert.match(manageJs, /function ensureIndex\(/);
+  assert.match(manageJs, /function renderPagination\(/);
+  assert.match(manageJs, /function syncPaginationControls\(/);
+  assert.match(manageJs, /function updateSelectionHint\(/);
+  assert.match(manageJs, /state\.dataVersion/);
+  assert.match(manageJs, /aria-current/);
 });
 
 test('UI stays private: no raw HTML sinks, external requests, storage access or external assets', () => {
@@ -412,6 +441,8 @@ test('error, busy and empty states are actionable and accessible', () => {
     assert.match(js, /try\s*\{/);
     assert.match(js, /catch\s*\(error\)/);
     assert.match(js, /errorMessage\(error\)/);
+    assert.match(js, /errorText\(error\)/);
+    assert.doesNotMatch(js, /t\(error\.message/);
     assert.match(js, /setStatus\(/);
     assert.match(js, /is-busy/);
     assert.match(js, /aria-busy/);
@@ -429,4 +460,6 @@ test('error, busy and empty states are actionable and accessible', () => {
   assert.match(manageJs, /暂时无法读取作品/);
   assert.match(manageJs, /请检查扩展状态后点击「刷新」重试/);
   assert.match(manageHtml, /schema_version 1\.0/);
+  assert.match(read('extension/api.js'), /throw Error\('文件不是有效的 JSON'\)/);
+  assert.match(read('extension/i18n.js'), /Object\.hasOwn\(messages, message\) \? message : '未知错误'/);
 });

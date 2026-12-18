@@ -1,5 +1,5 @@
 import { library, workUrl, lastFailures, observeFailures, exportWorks, importFile, removeWork, clearWorks } from './api.js';
-import { locale, setupLanguage, t } from './i18n.js';
+import { errorText, locale, setupLanguage, t } from './i18n.js';
 
 const FIELD_LABELS = Object.freeze({
   work_id: '作品编号',
@@ -81,10 +81,17 @@ const LIST_FIELDS = new Set([
 
 const WIDE_FIELDS = new Set(['summary', 'source_url']);
 
+const PAGE_SIZE = 100;
+
 const state = {
   works: [],
   visible: [],
+  visibleIds: new Set(),
+  visibleSelectable: 0,
   selected: new Set(),
+  page: 1,
+  totalPages: 1,
+  dataVersion: 0,
   search: '',
   fandom: '',
   coverage: 'all',
@@ -114,6 +121,12 @@ const el = {
   exportJson: byTestId('export-json'),
   exportCsv: byTestId('export-csv'),
   refresh: byTestId('refresh'),
+  selectionHint: byTestId('selection-hint'),
+  pagination: byTestId('pagination'),
+  pagePrev: byTestId('page-prev'),
+  pageNext: byTestId('page-next'),
+  pageNumbers: byTestId('page-numbers'),
+  pageSummary: byTestId('page-summary'),
   status: byTestId('manager-status'),
   totalCount: byTestId('total-count'),
   filteredCount: byTestId('filtered-count'),
@@ -200,11 +213,7 @@ function formatNumber(value) {
 }
 
 function errorMessage(error) {
-  if (error && typeof error.message === 'string' && error.message.trim()) {
-    return t(error.message.trim());
-  }
-  if (typeof error === 'string' && error.trim()) return t(error.trim());
-  return t('未知错误');
+  return errorText(error);
 }
 
 function make(tag, className, text) {
@@ -242,7 +251,7 @@ function setButtonBusy(button, busy) {
 
 function updateControls() {
   const busy = state.busy;
-  const selectable = state.visible.filter((record) => workIdOf(record) !== '').length;
+  const selectable = state.visibleSelectable;
   if (el.deleteSelected) el.deleteSelected.disabled = busy || state.selected.size === 0;
   if (el.clearAll) el.clearAll.disabled = busy || state.works.length === 0;
   if (el.refresh) el.refresh.disabled = busy;
@@ -251,6 +260,7 @@ function updateControls() {
   if (el.exportJson) el.exportJson.disabled = busy || state.works.length === 0;
   if (el.exportCsv) el.exportCsv.disabled = busy || state.works.length === 0;
   if (el.selectAll) el.selectAll.disabled = busy || selectable === 0;
+  syncPaginationControls();
 }
 
 function updateOverview() {
@@ -258,6 +268,13 @@ function updateOverview() {
   if (el.filteredCount) el.filteredCount.textContent = formatCount(state.visible.length);
   if (el.selectedCount) el.selectedCount.textContent = formatCount(state.selected.size);
   updateControls();
+}
+
+function updateSelectionHint() {
+  if (!el.selectionHint) return;
+  el.selectionHint.textContent = state.selected.size > 0
+    ? t('已选择 {0} 条记录（可跨页）；删除将同时移除所有已选记录，并会二次确认数量。', formatCount(state.selected.size))
+    : t('表头全选作用于当前筛选集全部记录（跨页）；导出同样包含整个筛选集。');
 }
 
 function syncSelectionUi() {
@@ -270,13 +287,17 @@ function syncSelectionUi() {
       if (row) row.classList.toggle('is-selected', checkbox.checked);
     });
   }
-  const selectable = state.visible.map(workIdOf).filter((id) => id !== '');
-  const selectedVisible = selectable.filter((id) => state.selected.has(id)).length;
+  const selectable = state.visibleSelectable;
+  let selectedVisible = 0;
+  for (const id of state.selected) {
+    if (state.visibleIds.has(id)) selectedVisible += 1;
+  }
   if (el.selectAll) {
-    el.selectAll.checked = selectable.length > 0 && selectedVisible === selectable.length;
-    el.selectAll.indeterminate = selectedVisible > 0 && selectedVisible < selectable.length;
+    el.selectAll.checked = selectable > 0 && selectedVisible === selectable;
+    el.selectAll.indeterminate = selectedVisible > 0 && selectedVisible < selectable;
   }
   if (el.selectedCount) el.selectedCount.textContent = formatCount(state.selected.size);
+  updateSelectionHint();
   updateControls();
 }
 
@@ -302,19 +323,46 @@ function renderFailures() {
   document.getElementById('parse-failures').textContent = failed === null ? '—' : formatCount(failed);
 }
 
+let searchIndex = null;
+let visibleCache = null;
+
+function ensureIndex() {
+  if (searchIndex && searchIndex.version === state.dataVersion && searchIndex.locale === locale) {
+    return searchIndex;
+  }
+  const entries = [];
+  // 保存全库计数，避免为每一部作品再保存一份各字段的布尔对象。
+  const checks = Object.entries(coverage);
+  const counts = Object.fromEntries(checks.map(([key]) => [key, 0]));
+  const allFandoms = new Set();
+  for (const record of state.works) {
+    const id = workIdOf(record);
+    const fandoms = fandomsOf(record);
+    const haystack = [titleOf(record), authorsOf(record).join(' ')].join(' ').toLowerCase();
+    for (const [key, [, test]] of checks) {
+      if (test(record)) counts[key] += 1;
+    }
+    for (const fandom of fandoms) allFandoms.add(fandom);
+    entries.push({ record, id, fandoms, haystack });
+  }
+  searchIndex = { version: state.dataVersion, locale, entries, counts, allFandoms };
+  return searchIndex;
+}
+
 function renderCoverage() {
   const group = document.getElementById('coverage-actions');
   group.replaceChildren();
   renderFailures();
-  for (const [key, [label, matches]] of Object.entries(coverage)) {
-    const count = state.works.filter(matches).length;
+  const { counts } = ensureIndex();
+  for (const [key, [label]] of Object.entries(coverage)) {
     const button = make('button', 'coverage-button', t(label));
     button.type = 'button';
     button.dataset.filter = key;
     button.setAttribute('aria-pressed', String(key === state.coverage));
-    button.append(make('strong', '', formatCount(count)));
+    button.append(make('strong', '', formatCount(counts[key])));
     button.addEventListener('click', () => {
       state.coverage = state.coverage === key ? 'all' : key;
+      state.page = 1;
       for (const item of group.children) {
         item.setAttribute('aria-pressed', String(item.dataset.filter === state.coverage));
       }
@@ -326,21 +374,29 @@ function renderCoverage() {
 
 function computeVisible() {
   const query = state.search.trim().toLowerCase();
-  return state.works.filter((record) => {
-    if (!coverage[state.coverage][1](record)) return false;
-    if (state.fandom && !fandomsOf(record).includes(state.fandom)) return false;
-    if (!query) return true;
-    const haystack = [titleOf(record), authorsOf(record).join(' ')].join(' ').toLowerCase();
-    return haystack.includes(query);
-  });
+  const key = [state.dataVersion, locale, state.coverage, state.fandom, query].join('\u0001');
+  if (visibleCache && visibleCache.key === key) return visibleCache;
+  const records = [];
+  const ids = new Set();
+  let selectable = 0;
+  const test = coverage[state.coverage][1];
+  for (const entry of ensureIndex().entries) {
+    if (!test(entry.record)) continue;
+    if (state.fandom && !entry.fandoms.includes(state.fandom)) continue;
+    if (query && !entry.haystack.includes(query)) continue;
+    records.push(entry.record);
+    if (entry.id !== '') {
+      ids.add(entry.id);
+      selectable += 1;
+    }
+  }
+  visibleCache = { key, records, ids, selectable };
+  return visibleCache;
 }
 
 function populateFandoms() {
   if (!el.fandom) return;
-  const fandoms = new Set();
-  for (const record of state.works) {
-    for (const fandom of fandomsOf(record)) fandoms.add(fandom);
-  }
+  const { allFandoms: fandoms } = ensureIndex();
   if (state.fandom && !fandoms.has(state.fandom)) state.fandom = '';
   const sorted = Array.from(fandoms).sort((a, b) => a.localeCompare(b, locale));
   el.fandom.replaceChildren();
@@ -468,15 +524,79 @@ function buildRow(record) {
   return row;
 }
 
-function renderWorks() {
-  state.visible = computeVisible();
-  const visibleIds = new Set(state.visible.map(workIdOf).filter((id) => id !== ''));
-  for (const id of Array.from(state.selected)) {
-    if (!visibleIds.has(id)) state.selected.delete(id);
+function pageTokens(current, total) {
+  if (total <= 1) return [1];
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((page) => page >= 1 && page <= total).sort((a, b) => a - b);
+  const tokens = [];
+  let previous = 0;
+  for (const page of sorted) {
+    if (previous && page - previous > 1) tokens.push('…');
+    tokens.push(page);
+    previous = page;
   }
+  return tokens;
+}
+
+function syncPaginationControls() {
+  if (el.pagePrev) el.pagePrev.disabled = state.busy || state.page <= 1;
+  if (el.pageNext) el.pageNext.disabled = state.busy || state.page >= state.totalPages;
+}
+
+function renderPagination(totalPages) {
+  const show = state.visible.length > 0;
+  if (el.pagination) el.pagination.hidden = !show;
+  if (el.pageNumbers) {
+    el.pageNumbers.replaceChildren();
+    if (show) {
+      for (const token of pageTokens(state.page, totalPages)) {
+        if (token === '…') {
+          const ellipsis = make('span', 'page-ellipsis', '…');
+          ellipsis.setAttribute('aria-hidden', 'true');
+          el.pageNumbers.append(ellipsis);
+          continue;
+        }
+        const button = make('button', `page-button${token === state.page ? ' is-current' : ''}`, formatCount(token));
+        button.type = 'button';
+        button.dataset.page = String(token);
+        button.dataset.testid = `page-${token}`;
+        button.setAttribute('aria-label', t('第 {0} 页', formatCount(token)));
+        if (token === state.page) button.setAttribute('aria-current', 'page');
+        button.addEventListener('click', () => {
+          if (state.busy || state.page === token) return;
+          state.page = token;
+          renderWorks();
+        });
+        el.pageNumbers.append(button);
+      }
+    }
+  }
+  if (el.pageSummary) {
+    el.pageSummary.textContent = show
+      ? t('第 {0} 页，共 {1} 页', formatCount(state.page), formatCount(totalPages))
+      : '';
+  }
+  syncPaginationControls();
+}
+
+function renderWorks({ resetPage = false } = {}) {
+  if (resetPage) state.page = 1;
+  const visible = computeVisible();
+  state.visible = visible.records;
+  state.visibleIds = visible.ids;
+  state.visibleSelectable = visible.selectable;
+  for (const id of Array.from(state.selected)) {
+    if (!state.visibleIds.has(id)) state.selected.delete(id);
+  }
+  const totalPages = Math.max(1, Math.ceil(state.visible.length / PAGE_SIZE));
+  state.totalPages = totalPages;
+  if (state.page > totalPages) state.page = totalPages;
+  if (state.page < 1) state.page = 1;
   if (el.body) {
     el.body.replaceChildren();
-    for (const record of state.visible) {
+    const start = (state.page - 1) * PAGE_SIZE;
+    for (const record of state.visible.slice(start, start + PAGE_SIZE)) {
       el.body.append(buildRow(record));
     }
   }
@@ -496,6 +616,7 @@ function renderWorks() {
       }
     }
   }
+  renderPagination(totalPages);
   syncSelectionUi();
   updateOverview();
 }
@@ -503,15 +624,19 @@ function renderWorks() {
 async function loadWorks({ reportError = true } = {}) {
   try {
     const entries = await library();
-    const list = entries.map(entry => asRecord(entry.row));
-    state.details = new Set(entries.filter(entry => entry.hasDetail).map(entry => entry.row.work_id));
-    state.collectionChecks = new Set(entries.filter(entry => entry.checkedCollections).map(entry => entry.row.work_id));
-    state.works = list;
-    state.loadFailed = false;
-    const existingIds = new Set(list.map(workIdOf).filter((id) => id !== ''));
-    for (const id of Array.from(state.selected)) {
-      if (!existingIds.has(id)) state.selected.delete(id);
+    const list = [];
+    state.details = new Set();
+    state.collectionChecks = new Set();
+    for (const { row, hasDetail, checkedCollections } of entries) {
+      list.push(asRecord(row));
+      if (hasDetail) state.details.add(row.work_id);
+      if (checkedCollections) state.collectionChecks.add(row.work_id);
     }
+    state.works = list;
+    state.dataVersion += 1;
+    state.loadFailed = false;
+    searchIndex = visibleCache = null;
+    // renderWorks 依据当前筛选集合处理选择项，无需另建全库 ID 集合。
     populateFandoms();
     renderCoverage();
     renderWorks();
@@ -657,11 +782,13 @@ function setupModalDismissal() {
 
 function handleSearchInput(event) {
   state.search = event.target.value;
+  state.page = 1;
   renderWorks();
 }
 
 function handleFandomChange(event) {
   state.fandom = event.target.value;
+  state.page = 1;
   renderWorks();
 }
 
@@ -771,10 +898,14 @@ async function confirmClear() {
     await clearWorks();
     state.works = [];
     state.visible = [];
+    state.visibleIds = new Set();
+    state.visibleSelectable = 0;
     state.selected.clear();
     state.search = '';
     state.fandom = '';
     state.coverage = 'all';
+    state.page = 1;
+    state.dataVersion += 1;
     state.details.clear();
     state.collectionChecks.clear();
     renderCoverage();
@@ -933,6 +1064,16 @@ function bindEvents() {
   on(el.exportJson, 'click', () => handleExport(el.exportJson, 'json'));
   on(el.exportCsv, 'click', () => handleExport(el.exportCsv, 'csv'));
   on(el.refresh, 'click', handleRefresh);
+  on(el.pagePrev, 'click', () => {
+    if (state.busy || state.page <= 1) return;
+    state.page -= 1;
+    renderWorks();
+  });
+  on(el.pageNext, 'click', () => {
+    if (state.busy || state.page >= state.totalPages) return;
+    state.page += 1;
+    renderWorks();
+  });
   on(el.detailClose, 'click', () => closeModal(el.detailModal));
   on(el.detailDone, 'click', () => closeModal(el.detailModal));
   setupModalDismissal();

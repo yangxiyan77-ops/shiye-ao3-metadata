@@ -1,4 +1,140 @@
-import {merge,validate,upgrade} from './model.js';
+import {fields,merge,validate,upgrade,decodedSnapshots} from './model.js';
+
+const BODY_FIELDS = fields.filter(name => name !== 'extracted_at');
+
+function instant(value){
+  const ms=Date.parse(value);
+  return Number.isFinite(ms)?ms:value;
+}
+function canonical(value,key=''){
+  if(Array.isArray(value))return value.map(item=>canonical(item));
+  if(value&&typeof value==='object'){
+    const result={};
+    for(const name of Object.keys(value).sort())result[name]=canonical(value[name],name);
+    return result;
+  }
+  return (key==='captured_at'||key==='extracted_at')&&typeof value==='string'?instant(value):value;
+}
+// 等价键只忽略字段顺序与 UTC 时间写法（精确到毫秒），不修改已存快照或证据。
+export function snapshotKey(snapshot){
+  return JSON.stringify(canonical(snapshot));
+}
+
+function sameValue(a,b){
+  if(a===b)return true;
+  if(Array.isArray(a)&&Array.isArray(b)){
+    return a.length===b.length&&a.every((value,index)=>value===b[index]);
+  }
+  return false;
+}
+function fieldValue(record,name){
+  const value=record[name];
+  return value===undefined?null:value;
+}
+function bodyText(record){
+  return JSON.stringify(BODY_FIELDS.map(name=>fieldValue(record,name)));
+}
+function textHash(text){
+  let h1=0x811c9dc5,h2=0x9e3779b1;
+  for(let i=0;i<text.length;i++){
+    const code=text.charCodeAt(i);
+    h1=Math.imul(h1^code,0x01000193);
+    h2=Math.imul(h2^code,0x85ebca6b);
+  }
+  return (h1>>>0).toString(16).padStart(8,'0')+(h2>>>0).toString(16).padStart(8,'0');
+}
+function blankBody(){
+  const body={};
+  for(const name of BODY_FIELDS)body[name]=null;
+  return body;
+}
+function applyDelta(body,delta){
+  if(!delta)return;
+  for(const name of Object.keys(delta))body[name]=delta[name];
+}
+function deltaFrom(body,record){
+  const delta={};
+  for(const name of BODY_FIELDS){
+    const value=fieldValue(record,name);
+    if(!sameValue(body[name],value))delta[name]=value;
+  }
+  return delta;
+}
+function updateBody(body,record){
+  for(const name of BODY_FIELDS)body[name]=fieldValue(record,name);
+}
+function observationOf(item,body,hash){
+  const observation={k:item.kind,t:item.captured_at,x:item.record.extracted_at,h:hash};
+  if(Object.hasOwn(item,'legacy_schema'))observation.l=item.legacy_schema;
+  const delta=deltaFrom(body,item.record);
+  if(Object.keys(delta).length)observation.d=delta;
+  updateBody(body,item.record);
+  return observation;
+}
+function replayBody(observations){
+  const body=blankBody();
+  for(const observation of observations)applyDelta(body,observation.d);
+  return body;
+}
+function bodyAt(observations,index){
+  const body=blankBody();
+  for(let i=0;i<=index;i++)applyDelta(body,observations[i].d);
+  return body;
+}
+function bodyMatches(body,record){
+  for(const name of BODY_FIELDS){
+    if(!sameValue(body[name],fieldValue(record,name)))return false;
+  }
+  return true;
+}
+function encodeSnapshots(snapshots){
+  const observations=[];
+  const body=blankBody();
+  for(const snapshot of snapshots){
+    const hash=textHash(bodyText(snapshot.record));
+    observations.push(observationOf(snapshot,body,hash));
+  }
+  return observations;
+}
+function expandObservations(observations){
+  const snapshots=[];
+  const body=blankBody();
+  for(const observation of observations){
+    applyDelta(body,observation.d);
+    const record={};
+    for(const name of fields){
+      if(name==='extracted_at')record[name]=observation.x;
+      else{
+        const value=body[name];
+        record[name]=Array.isArray(value)?value.slice():value;
+      }
+    }
+    const snapshot={kind:observation.k,captured_at:observation.t,record};
+    if(Object.hasOwn(observation,'l'))snapshot.legacy_schema=observation.l;
+    snapshots.push(snapshot);
+  }
+  return snapshots;
+}
+function equivalenceKey(kind,legacy,captured,extracted,hash){
+  return [kind,legacy===undefined?'':legacy,instant(captured),instant(extracted),hash].join('\u0001');
+}
+function isCompact(entry){
+  return Boolean(entry)&&entry.format===2&&Array.isArray(entry.observations);
+}
+function expandEntry(entry){
+  return {id:entry.id,snapshots:expandObservations(entry.observations),
+    row:entry.row,selected:entry.selected,conflicts:entry.conflicts};
+}
+function currentEntry(entry){
+  if(isCompact(entry))return expandEntry(entry);
+  const snapshots=entry.snapshots.map(upgrade);
+  if(Object.hasOwn(entry.row,'collections')&&snapshots.every((snapshot,index)=>snapshot===entry.snapshots[index])){
+    return entry;
+  }
+  return {...entry,
+    row:Object.hasOwn(entry.row,'collections')?entry.row:{...entry.row,collections:null},
+    snapshots};
+}
 
 function open() {
   return new Promise((resolve,reject)=>{
@@ -9,53 +145,163 @@ function open() {
   });
 }
 
-// 读、合并和写入在同一个事务中完成，避免弹窗与管理页同时操作造成丢失。
+// 所有批次共享同一事务。异步回调中抛出的格式错误也保留原有本地化消息。
 async function transaction(mode,action){
   const db=await open();
   try {
     return await new Promise((resolve,reject)=>{
       const tx=db.transaction('works',mode);
-      let result;
+      let result, failure;
       tx.oncomplete=()=>resolve(result);
-      tx.onabort=()=>reject(tx.error||Error('本地存储未能完成写入'));
-      action(tx.objectStore('works'),v=>{result=v});
+      tx.onabort=()=>reject(failure||tx.error||Error('本地存储未能完成写入'));
+      const guard=fn=>event=>{
+        if(failure)return;
+        try{fn(event)}
+        catch(error){failure=error;tx.abort()}
+      };
+      guard(()=>action(tx.objectStore('works'),v=>{result=v},guard))();
     });
   } finally {db.close()}
 }
-// 按需升级读取副本。首次再次采集该作品时才在原写事务内保存新版快照。
-function currentEntry(entry){
-  if (Object.hasOwn(entry.row,'collections')) return entry;
-  return {...entry, row:{...entry.row,collections:null}, snapshots:entry.snapshots.map(upgrade)};
+
+const BATCH=512;
+// 按主键顺序分段读取。列表和 CSV 无须恢复历史快照，筛选导出仅展开命中作品。
+function scan(project,ids){
+  const selected=ids && new Set(ids);
+  return transaction('readonly',(db,done,guard)=>{
+    const result=[];
+    function read(range){
+      db.getAll(range,BATCH).onsuccess=guard(event=>{
+        const rows=event.target.result;
+        for(const entry of rows){
+          if(!selected || selected.has(entry.id))result.push(project(entry));
+        }
+        if(rows.length===BATCH)read(IDBKeyRange.lowerBound(rows.at(-1).id,true));
+        else done(result);
+      });
+    }
+    read();
+  });
 }
-export function entries(){
-  return transaction('readonly',(db,done)=>{db.getAll().onsuccess=e=>done(e.target.result.map(currentEntry))});
+function currentRow({row}){
+  return Object.hasOwn(row,'collections')?row:{...row,collections:null};
 }
+function summary(entry){
+  const compact=isCompact(entry);
+  const history=compact?entry.observations:entry.snapshots;
+  let hasDetail=false,checkedCollections=false;
+  for(const s of history){
+    if((compact?s.k:s.kind)!=='detail')continue;
+    hasDetail=true;
+    const legacy=compact ? s.l : s.legacy_schema || !Object.hasOwn(s.record,'collections');
+    if(!legacy){
+      checkedCollections=true;
+      break;
+    }
+  }
+  return {row:currentRow(entry),hasDetail,checkedCollections};
+}
+export const entries=ids=>scan(currentEntry,ids);
+export const library=()=>scan(summary);
+export const listWorks=ids=>scan(currentRow,ids);
+export const countWorks=()=>transaction('readonly',(db,done)=>{db.count().onsuccess=e=>done(e.target.result)});
 export const removeWork=id=>transaction('readwrite',db=>db.delete(id));
 export const clearWorks=()=>transaction('readwrite',db=>db.clear());
-export function save(items){
-  const groups=new Map();
-  for(const item of items.map(validate)){
-    const id=item.record.work_id;
-    if(!groups.has(id))groups.set(id,[]);
-    groups.get(id).push(item);
+
+// 高频路径：新作品只有一个快照时，不需要重放历史、做冲突比较或构建去重索引。
+function newEntry(id,item){
+  const record=item.record;
+  const observation={k:item.kind,t:item.captured_at,x:record.extracted_at,h:textHash(bodyText(record)),d:{}};
+  if(Object.hasOwn(item,'legacy_schema'))observation.l=item.legacy_schema;
+  const selected={};
+  for(const key of fields){
+    if(record[key]===null)continue;
+    selected[key]=0;
+    if(key!=='extracted_at')observation.d[key]=record[key];
   }
-  return transaction('readwrite',(db,done)=>{
-    let added=0;
-    const total=db.count();
-    for(const [id,incoming] of groups){
-      db.get(id).onsuccess=e=>{
-        const previous=e.target.result;
-        if(!previous)added++;
-        const snapshots=previous ? currentEntry(previous).snapshots : [];
-        const keys=new Set(snapshots.map(x=>JSON.stringify(x)));
-        for(const item of incoming){
-          const key=JSON.stringify(item);
-          if(!keys.has(key)){snapshots.push(item);keys.add(key)}
+  return {id,format:2,observations:[observation],row:record,selected,conflicts:[]};
+}
+
+function combinedEntry(id,previous,incoming){
+  if(!previous && incoming.length===1)return newEntry(id,incoming[0]);
+  const compact=isCompact(previous);
+  const observations=!previous ? [] : compact ? previous.observations :
+    encodeSnapshots(previous.snapshots.map(upgrade));
+  const originalSize=observations.length;
+  const body=replayBody(observations);
+  const keys=new Map();
+  function index(key,i){
+    if(!keys.has(key))keys.set(key,[]);
+    keys.get(key).push(i);
+  }
+  for(const [i,o] of observations.entries()){
+    index(equivalenceKey(o.k,o.l,o.t,o.x,o.h),i);
+  }
+  for(const item of incoming){
+    const record=item.record;
+    const hash=textHash(bodyText(record));
+    const key=equivalenceKey(item.kind,item.legacy_schema,item.captured_at,record.extracted_at,hash);
+    const duplicate=keys.get(key)?.some(i=>bodyMatches(
+      i===observations.length-1?body:bodyAt(observations,i),record));
+    if(duplicate)continue;
+    index(key,observations.length);
+    observations.push(observationOf(item,body,hash));
+  }
+  if(compact && observations.length===originalSize && Object.hasOwn(previous.row,'collections'))return null;
+  return {id,format:2,observations,...merge(expandObservations(observations))};
+}
+
+function writeSnapshots(iterator, size){
+  return transaction('readwrite',(db,done,guard)=>{
+    let added=0, processed=0, initial=0, known;
+    function batch(){
+      const groups=new Map();
+      for(let i=0;i<BATCH;i++){
+        const {value:item,done:end}=iterator.next();
+        if(end)break;
+        const id=item.record.work_id;
+        if(!groups.has(id))groups.set(id,[]);
+        groups.get(id).push(item);
+        processed++;
+      }
+      if(!groups.size){
+        done({added,duplicates:processed-added,total:initial+added});
+        return;
+      }
+      // 最后一项请求成功后再提交下一组，避免一次排队数万条请求。
+      let last;
+      for(const [id,items] of groups){
+        if(known && !known.has(id)){
+          known.add(id);
+          added++;
+          last=db.put(combinedEntry(id,null,items));
+        }else{
+          last=db.get(id);
+          last.onsuccess=guard(event=>{
+            const previous=event.target.result;
+            if(!previous)added++;
+            const entry=combinedEntry(id,previous,items);
+            if(entry)db.put(entry);
+          });
         }
-        db.put({id,snapshots,...merge(snapshots)});
-        done({added,duplicates:items.length-added,total:total.result+added});
-      };
+      }
+      last.addEventListener('success',guard(batch));
     }
-    total.onsuccess=()=>done({added:0,duplicates:0,total:total.result});
+    db.count().onsuccess=guard(event=>{
+      initial=event.target.result;
+      if(!initial)known=new Set();
+      // 大批量追加时仅预取主键。小文件不为查重扫描整个库。
+      if(initial && size>=BATCH && initial<=size*2){
+        db.getAllKeys().onsuccess=guard(e=>{known=new Set(e.target.result);batch()});
+      }else batch();
+    });
   });
+}
+// save 对调用方的输入保留独立副本；文件路径只校验一次，消费私有解析结果。
+export function save(items){
+  return writeSnapshots(items.map(validate).values(),items.length);
+}
+export function importParsed(payload){
+  return writeSnapshots(decodedSnapshots(payload,true),
+    Array.isArray(payload)?payload.length:payload?.snapshots?.length);
 }

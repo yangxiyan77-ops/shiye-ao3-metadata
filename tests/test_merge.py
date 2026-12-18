@@ -1,10 +1,19 @@
 """独立于 HTML 布局，验证来源选择和冲突审计。"""
+from dataclasses import replace
+
+import pytest
+
 from ao3meta.quality import Snapshot, merge_snapshots
 from ao3meta.schema import build
 
 
 def sample(kind, n, time_ms, **values):
     return Snapshot(build(dict(work_id="42", **values)), kind, n, mtime_ns=time_ms * 1_000_000)
+
+
+def timed(extracted_at, kind="fandom", n=1, time_ms=10, **values):
+    row = replace(build(dict(work_id="42", **values)), extracted_at=extracted_at)
+    return Snapshot(row, kind, n, mtime_ns=time_ms * 1_000_000)
 
 
 def test_complements_preserve_zero_false_and_source():
@@ -51,3 +60,44 @@ def test_progress_by_work_date_not_file_time():
 def test_equal_titles_without_id_do_not_merge():
     x = Snapshot(build({"title": "X"}), "detail", 1)
     assert len(merge_snapshots([x, x, sample("fandom", 2, 1, title="X")])) == 3
+
+
+@pytest.mark.parametrize(("first", "second", "expected"), [
+    ("2025-01-01T00:00:00Z", "2025-01-01T00:00:00.500Z", "2025-01-01T00:00:00.500Z"),
+    ("2025-01-01T00:00:00Z", "2025-01-01T00:00:00.500+00:00", "2025-01-01T00:00:00.500+00:00"),
+    ("2025-01-01T00:00:00+00:00", "2025-01-01T00:00:00.500+00:00", "2025-01-01T00:00:00.500+00:00"),
+    ("2025-01-01T00:00:00.001Z", "2025-01-01T00:00:00.999+00:00", "2025-01-01T00:00:00.999+00:00"),
+])
+def test_extracted_at_uses_utc_instant_and_keeps_winner_string(first, second, expected):
+    for order in ((first, second), (second, first)):
+        group = [timed(value, n=n, time_ms=10) for n, value in enumerate(order, 1)]
+        (row, _), = merge_snapshots(group)
+        assert row.extracted_at == expected
+
+
+def test_extracted_at_tie_keeps_first_original_string():
+    z = timed("2025-01-01T00:00:00.123Z", n=1)
+    offset = timed("2025-01-01T00:00:00.123+00:00", n=2)
+    (row, _), = merge_snapshots([z, offset])
+    assert row.extracted_at == "2025-01-01T00:00:00.123Z"
+    (row, _), = merge_snapshots([offset, z])
+    assert row.extracted_at == "2025-01-01T00:00:00.123+00:00"
+
+
+def test_empty_extracted_at_never_beats_valid_instant():
+    blank = timed("", n=1)
+    valid = timed("2025-01-01T00:00:00Z", n=2)
+    for group in ([blank, valid], [valid, blank]):
+        (row, _), = merge_snapshots(group)
+        assert row.extracted_at == "2025-01-01T00:00:00Z"
+
+
+def test_extracted_at_formats_do_not_change_engagement_ranking():
+    older = timed("2025-01-01T00:00:00.500Z", n=1, time_ms=10, hits=9)
+    newer = timed("2025-01-01T00:00:00Z", n=2, time_ms=20, hits=12)
+    for group in ([older, newer], [newer, older]):
+        (row, audit), = merge_snapshots(group)
+        assert row.hits == 12
+        assert row.extracted_at == "2025-01-01T00:00:00.500Z"
+        assert audit["conflicts"] == ["hits"]
+        assert audit["selected"]["hits"] == group.index(newer)

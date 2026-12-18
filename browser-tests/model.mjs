@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fields,validate,merge,decode,csv} from '../extension/model.js';
-import {allowed,workUrl} from '../extension/api.js';
+import {allowed,workUrl,importFile} from '../extension/api.js';
+import {snapshotKey} from '../extension/store.js';
+import {translate} from '../extension/i18n.js';
 const read=path=>JSON.parse(readFileSync(path,'utf8'));
 const [s]=decode(read('shared/example.json'));
 test('legacy snapshots and arrays upgrade without losing timestamps or accepting extra fields',()=>{
@@ -66,4 +68,50 @@ test('only active tab, scripting and supported routes',()=>{
   for(const k of ['host_permissions','content_scripts','background'])assert.ok(!m[k]);
   assert.ok(allowed('https://archiveofourown.org/tags/Example/works?page=2'));
   for(const url of ['https://example.org/works/1','https://archiveofourown.org/users/x','file:///local','https://archiveofourown.org/works/1/edit'])assert.ok(!allowed(url));
+});
+test('snapshot equivalence normalizes UTC timestamps and field order only',()=>{
+  const base=validate({...s,kind:'detail',captured_at:'2025-03-04T05:06:07.123Z',
+    record:{...s.record,extracted_at:'2025-03-04T05:06:07.123Z'}});
+  const equivalent={record:Object.fromEntries(Object.entries({
+    ...base.record,extracted_at:'2025-03-04T05:06:07.123+00:00'}).reverse()),
+    captured_at:'2025-03-04T05:06:07.123+00:00',kind:base.kind};
+  assert.equal(snapshotKey(base),snapshotKey(equivalent));
+  const original=structuredClone(base);
+  assert.notEqual(snapshotKey(base),snapshotKey({...equivalent,captured_at:'2025-03-04T05:06:07.124+00:00'}));
+  assert.notEqual(snapshotKey(base),snapshotKey({...equivalent,kind:'fandom'}));
+  assert.notEqual(snapshotKey(base),snapshotKey({...equivalent,record:{...equivalent.record,extracted_at:'2025-03-04T05:06:07.124+00:00'}}));
+  assert.notEqual(snapshotKey(base),snapshotKey({...equivalent,record:{...equivalent.record,hits:1}}));
+  assert.notEqual(snapshotKey(base),snapshotKey({...equivalent,record:{...equivalent.record,title:null}}));
+  assert.notEqual(snapshotKey(base),snapshotKey({...equivalent,legacy_schema:'1.0'}));
+  assert.deepEqual(base,original);
+  const nulls={...base,record:{...base.record,title:null,summary:null,authors:null}};
+  assert.equal(snapshotKey(nulls),snapshotKey(JSON.parse(JSON.stringify(nulls))));
+  assert.notEqual(snapshotKey(nulls),snapshotKey({...nulls,record:{...nulls.record,title:'x'}}));
+  assert.notEqual(snapshotKey(nulls),snapshotKey({...nulls,record:{...nulls.record,authors:['x']}}));
+});
+test('corrupt JSON maps to a localizable message without engine or input text',async()=>{
+  const secret='{"raw-input-token":';
+  await assert.rejects(importFile(new Blob([secret])),error=>{
+    assert.equal(error.message,'文件不是有效的 JSON');
+    assert.doesNotMatch(error.message,/raw-input-token|Expected|position|JSON at|line \d/i);
+    return true;
+  });
+  assert.equal(translate('文件不是有效的 JSON','en'),'The file is not valid JSON.');
+  for(const code of ['en','fr','de','es','ru']){
+    const text=translate('文件不是有效的 JSON',code);
+    assert.ok(text.trim());
+    assert.notEqual(text,'文件不是有效的 JSON');
+    assert.doesNotMatch(text,/\p{Script=Han}/u);
+  }
+});
+
+test('decode leaves the supplied Exchange object untouched and merge tracks all present fields',()=>{
+  const payload=read('shared/example.json');
+  const copy=structuredClone(payload);
+  const [one]=decode(payload);
+  assert.deepEqual(payload,copy);
+  const result=merge([one]);
+  assert.deepEqual(result.row,one.record);
+  assert.deepEqual(Object.keys(result.selected),fields.filter(k=>one.record[k]!==null));
+  assert.deepEqual(result.conflicts,[]);
 });

@@ -128,6 +128,7 @@
     </section>
 
     <p class="toolbar-hint" id="import-hint">导入 AO3 Metadata Exchange 1.0 / 1.1（schema_version 1.0 / 1.1）版本化 JSON 备份，按作品编号合并；不会读取或保存原始页面 HTML。</p>
+    <p class="selection-hint" id="selection-hint" data-testid="selection-hint">表头全选作用于当前筛选集全部记录（跨页）；导出同样包含整个筛选集。</p>
 
     <div class="status-banner" id="manager-status" data-testid="manager-status" role="status" aria-live="polite" hidden></div>
 
@@ -137,7 +138,7 @@
           <thead>
             <tr>
               <th class="col-select" scope="col">
-                <input type="checkbox" id="select-all" data-testid="select-all" aria-label="选择全部可见记录">
+                <input type="checkbox" id="select-all" data-testid="select-all" aria-label="选择筛选结果全部记录">
               </th>
               <th scope="col">作品</th>
               <th scope="col">作者</th>
@@ -157,6 +158,16 @@
         <h2 class="empty-title" id="empty-title">还没有保存的作品</h2>
         <p class="empty-hint" id="empty-hint">在 AO3 页面点击「采集当前页面」后，作品元数据会出现在这里。</p>
       </div>
+      <nav class="pagination" id="pagination" data-testid="pagination" aria-label="分页" hidden>
+        <button type="button" class="secondary-button pagination-button" id="page-prev" data-testid="page-prev" aria-label="上一页">
+          <span>上一页</span>
+        </button>
+        <div class="page-numbers" id="page-numbers" data-testid="page-numbers"></div>
+        <button type="button" class="secondary-button pagination-button" id="page-next" data-testid="page-next" aria-label="下一页">
+          <span>下一页</span>
+        </button>
+        <span class="page-summary" id="page-summary" data-testid="page-summary"></span>
+      </nav>
     </section>
 
     <footer class="manager-footer">
@@ -189,6 +200,7 @@
       <p class="eyebrow">删除确认</p>
       <h2 class="modal-title" id="delete-title">删除所选记录？</h2>
       <p id="delete-desc">将删除的作品数 <strong id="delete-count">0</strong><br>此操作无法撤销。</p>
+      <p class="privacy-hint" id="delete-scope" data-testid="delete-scope">所选记录可能位于不同分页，确认后将一并删除。</p>
       <ul class="confirm-list" id="delete-preview" aria-label="待删除作品"></ul>
       <div class="modal-actions">
         <button type="button" class="secondary-button" id="delete-cancel" data-testid="delete-cancel">取消</button>

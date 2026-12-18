@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本：浏览器扩展与 Python 工具可独立升级。AO3 Metadata Exchange 当前为 1.1（27 个字段，兼容导入 1.0）。
 
+## 1.4.0 — 2026-12-18 · 分页搜索、紧凑存储与大批量导入优化 / Pagination, compact storage & bulk-import performance
+
+- 浏览器扩展 1.4.0：管理页每页 100 条分页（六语言页码、上一页/下一页、页码摘要），搜索/同人圈/完整性筛选变更重置第一页，删除/导入/刷新后夹紧有效页；跨页勾选保留，表头全选明确覆盖整个筛选集，删除确认框汇总跨页数量，筛选导出包含整个筛选集。搜索索引按数据版本/语言/筛选键缓存并在语言切换、删除、刷新后失效。
+- 快照存储：IndexedDB 采用 format 2 紧凑无损格式，同一作品的重复观测共享未变化的业务内容，独立保留来源 `kind`、原始 `captured_at`/`extracted_at`、`legacy_schema`、互动指标变化与详情补全；旧版全量条目读取兼容并在保存时迁移，重复等价快照不发起写入。导出仍为完整 Exchange 1.1 快照，清库回导逐值一致。**1.3.0 及更早扩展不能直接读取 format 2 数据库；升级/降级前请先导出全量 JSON 备份，降级在独立浏览器配置中用完整 Exchange 备份恢复。**
+- 大批量导入：按 512 条分批写入但共享同一个 IDB 读写事务，校验或写入失败整批回滚；主键预读、字段打分复用与摘要/分页 `count` 减少快照展开。Windows 合成 5 万作品首次导入 Chrome 中位数 8897→6086 ms、采样 JS 堆峰值 161.2→35.9 MiB；Edge 9857→6566 ms、161.3→35.9 MiB（堆采样不含进程总内存）。仍一次性读取并解析整份 JSON，超大文件、超长作品史与低内存设备仍可能受限。
+- 修复（1.3.0 后）：Python 1.2.2 按 UTC 瞬间比较 `extracted_at`（修复同秒 `Z` 与毫秒/`+00:00` 混用时的快照合并），保留胜出原始时间字符串，Exchange 保持 1.1；扩展重复快照等价键规范化 UTC 毫秒但保留原值；损坏 JSON 导入错误按六语言显示且不拼接引擎原文/输入；380px 窄屏与 100/125/150% 缩放下弹窗/管理页无横向溢出或按钮裁切。
+- 发布验证与限制：Windows 本地 265 项 Python、20 项 Node、Chrome/Edge 集成与打包检查、Firefox 临时测试 XPI、独立导入回归通过。跨平台压力复测 [Actions 50209715815](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50209715815) **整体非全绿**：Ubuntu Chrome 与 Intel Mac Chrome/Edge 合成 5 万条及快照通过；Apple 芯片 Mac Chrome/Edge 1 万条及快照通过，5 万条因脚本空闲内存保护（低于 1.6 GiB 跳过）未完成；Ubuntu Edge 沙箱启动失败未加载扩展；Firefox 未跑大规模性能；Intel 搜索/翻页观测变慢。用户已知上述限制并授权发布。
+
 ## 1.3.0 — 2026-12-17 · 桌面跨浏览器兼容与公开发布准备 / Desktop compatibility & release preparation
 
 - 浏览器扩展 1.3.0：统一 WebExtension Promise/`browser` 与 Chromium `chrome` 回调 API 适配，Chromium（Chrome/Edge）与 Firefox 共享同一套扩展源码（12 个文件）。

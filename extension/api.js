@@ -1,17 +1,13 @@
-import {decode,csv,validate,exchangeVersion} from './model.js';
-import {entries,save} from './store.js';
+import {csv,validate,exchangeVersion} from './model.js';
+import {entries,save,listWorks,importParsed} from './store.js';
 import {clearWorks as clearStore} from './store.js';
-export {removeWork} from './store.js';
-export const listWorks=async()=>(await entries()).map(x=>x.row);
+export {removeWork,library,countWorks} from './store.js';
+export {listWorks};
 export function workUrl(record){
   if(!/^[1-9]\d*$/.test(record.work_id))return null;
   const url='https://archiveofourown.org/works/'+record.work_id;
   return record.source_url===url ? url : null;
 }
-export const library=async()=>(await entries()).map(({row,snapshots})=>({
-  row, hasDetail:snapshots.some(s=>s.kind==='detail'),
-  checkedCollections:snapshots.some(s=>s.kind==='detail' && !s.legacy_schema)
-}));
 // 失败卡片未必有可靠编号，不能把失败归到某一部作品。
 const failureKey='shiye.lastParseFailures';
 export async function clearWorks(){
@@ -25,17 +21,21 @@ export function observeFailures(callback){
   window.addEventListener('storage',e=>{if(e.key===failureKey) callback()});
 }
 export async function importFile(file){
-  return save(decode(JSON.parse((await file.text()).replace(/^\uFEFF/,''))));
+  let payload;
+  try{
+    payload=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+  }catch(error){
+    if(error&&error.name==='SyntaxError')throw Error('文件不是有效的 JSON');
+    throw error;
+  }
+  return importParsed(payload);
 }
-export async function backup(ids){
-  const chosen=ids && new Set(ids);
-  return (await entries()).filter(e=>!chosen || chosen.has(e.id));
-}
+export const backup=ids=>entries(ids);
 export async function exportWorks(format,ids){
-  const all=await backup(ids);
   const json=format==='json';
-  const data=json?JSON.stringify({schema_version:exchangeVersion,snapshots:all.flatMap(x=>x.snapshots)},null,2)
-    :csv(all.map(x=>x.row));
+  const data=json?JSON.stringify({schema_version:exchangeVersion,
+    snapshots:(await backup(ids)).flatMap(x=>x.snapshots)},null,2)
+    :csv(await listWorks(ids));
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([data],{type:json?'application/json':'text/csv;charset=utf-8'}));
   a.download='ao3-'+Date.now()+(json?'.json':'.csv');

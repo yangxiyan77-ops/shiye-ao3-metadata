@@ -12,6 +12,13 @@ export function translate(key, lang, ...values) {
 
 export const t = (key, ...values) => translate(key, locale, ...values);
 
+export function errorText(error) {
+  const message = error && typeof error.message === 'string'
+    ? error.message.trim()
+    : typeof error === 'string' ? error.trim() : '';
+  return t(Object.hasOwn(messages, message) ? message : '未知错误');
+}
+
 export function setupLanguage(render) {
   const select = document.querySelector('#ui-language');
   // 仅绑定启动时模板内的文字，后续插入的作品、文件名与输入值不参与翻译。

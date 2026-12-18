@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ao3-metadata-extractor"
-version = "1.2.1"
+version = "1.2.2"
 license = "MIT"
 license-files = ["LICENSE"]
 description = "Extract AO3 metadata from local files and opt-in public URLs"
