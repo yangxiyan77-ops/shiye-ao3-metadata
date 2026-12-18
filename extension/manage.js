@@ -331,15 +331,21 @@ function ensureIndex() {
     return searchIndex;
   }
   const entries = [];
+  // 保存全库计数，避免为每一部作品再保存一份各字段的布尔对象。
+  const checks = Object.entries(coverage);
+  const counts = Object.fromEntries(checks.map(([key]) => [key, 0]));
+  const allFandoms = new Set();
   for (const record of state.works) {
     const id = workIdOf(record);
     const fandoms = fandomsOf(record);
     const haystack = [titleOf(record), authorsOf(record).join(' ')].join(' ').toLowerCase();
-    const matches = {};
-    for (const [key, [, test]] of Object.entries(coverage)) matches[key] = test(record);
-    entries.push({ record, id, fandoms, haystack, matches });
+    for (const [key, [, test]] of checks) {
+      if (test(record)) counts[key] += 1;
+    }
+    for (const fandom of fandoms) allFandoms.add(fandom);
+    entries.push({ record, id, fandoms, haystack });
   }
-  searchIndex = { version: state.dataVersion, locale, entries };
+  searchIndex = { version: state.dataVersion, locale, entries, counts, allFandoms };
   return searchIndex;
 }
 
@@ -347,13 +353,7 @@ function renderCoverage() {
   const group = document.getElementById('coverage-actions');
   group.replaceChildren();
   renderFailures();
-  const keys = Object.keys(coverage);
-  const counts = Object.fromEntries(keys.map((key) => [key, 0]));
-  for (const entry of ensureIndex().entries) {
-    for (const key of keys) {
-      if (entry.matches[key]) counts[key] += 1;
-    }
-  }
+  const { counts } = ensureIndex();
   for (const [key, [label]] of Object.entries(coverage)) {
     const button = make('button', 'coverage-button', t(label));
     button.type = 'button';
@@ -379,8 +379,9 @@ function computeVisible() {
   const records = [];
   const ids = new Set();
   let selectable = 0;
+  const test = coverage[state.coverage][1];
   for (const entry of ensureIndex().entries) {
-    if (!entry.matches[state.coverage]) continue;
+    if (!test(entry.record)) continue;
     if (state.fandom && !entry.fandoms.includes(state.fandom)) continue;
     if (query && !entry.haystack.includes(query)) continue;
     records.push(entry.record);
@@ -395,10 +396,7 @@ function computeVisible() {
 
 function populateFandoms() {
   if (!el.fandom) return;
-  const fandoms = new Set();
-  for (const record of state.works) {
-    for (const fandom of fandomsOf(record)) fandoms.add(fandom);
-  }
+  const { allFandoms: fandoms } = ensureIndex();
   if (state.fandom && !fandoms.has(state.fandom)) state.fandom = '';
   const sorted = Array.from(fandoms).sort((a, b) => a.localeCompare(b, locale));
   el.fandom.replaceChildren();
@@ -626,16 +624,19 @@ function renderWorks({ resetPage = false } = {}) {
 async function loadWorks({ reportError = true } = {}) {
   try {
     const entries = await library();
-    const list = entries.map(entry => asRecord(entry.row));
-    state.details = new Set(entries.filter(entry => entry.hasDetail).map(entry => entry.row.work_id));
-    state.collectionChecks = new Set(entries.filter(entry => entry.checkedCollections).map(entry => entry.row.work_id));
+    const list = [];
+    state.details = new Set();
+    state.collectionChecks = new Set();
+    for (const { row, hasDetail, checkedCollections } of entries) {
+      list.push(asRecord(row));
+      if (hasDetail) state.details.add(row.work_id);
+      if (checkedCollections) state.collectionChecks.add(row.work_id);
+    }
     state.works = list;
     state.dataVersion += 1;
     state.loadFailed = false;
-    const existingIds = new Set(list.map(workIdOf).filter((id) => id !== ''));
-    for (const id of Array.from(state.selected)) {
-      if (!existingIds.has(id)) state.selected.delete(id);
-    }
+    searchIndex = visibleCache = null;
+    // renderWorks 依据当前筛选集合处理选择项，无需另建全库 ID 集合。
     populateFandoms();
     renderCoverage();
     renderWorks();

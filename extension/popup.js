@@ -1,4 +1,4 @@
-import { openLibrary, inspectPage, collectPage, listWorks, exportWorks } from './api.js';
+import { openLibrary, inspectPage, collectPage, countWorks, exportWorks } from './api.js';
 import { errorText, locale, setupLanguage, t } from './i18n.js';
 
 const KIND_META = Object.freeze({
@@ -144,8 +144,7 @@ async function handleExtract() {
       total = toCount(result.total);
     } else {
       try {
-        const rows = await listWorks();
-        total = Array.isArray(rows) ? rows.length : state.total;
+        total = await countWorks();
       } catch (error) {
         total = state.total;
       }
@@ -212,9 +211,7 @@ async function init() {
     setStatus(() => t('无法识别当前页面') + ' · ' + errorMessage(error), 'error');
   }
   try {
-    const rows = await listWorks();
-    const list = Array.isArray(rows) ? rows : [];
-    renderTotal(list.length);
+    renderTotal(await countWorks());
   } catch (error) {
     state.total = 0;
     if (el.total) el.total.textContent = '—';

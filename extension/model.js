@@ -26,14 +26,17 @@ export function validate(item) {
     let v=r[key];
     if(v!==null) {
       if(lists.has(key)) {
-        check(Array.isArray(v) && v.length && v.every(x=>typeof x==='string' && text(x)));
-        v=[...new Set(v.map(text))];
+        check(Array.isArray(v) && v.length);
+        v=v.map(x=>{check(typeof x==='string');return text(x)});
+        check(v.every(Boolean));
+        if(v.length>1)v=[...new Set(v)];
       } else if(metrics.has(key)||['words','chapters_current','chapters_total'].includes(key)) {
         check(Number.isSafeInteger(v) && v>=0);
       } else if(key==='completed') check(typeof v==='boolean');
       else {
-        check(typeof v==='string' && text(v));
+        check(typeof v==='string');
         v=text(v);
+        check(v);
         if(key.endsWith('_date')) instant(v+'T00:00:00Z');
       }
     }
@@ -56,20 +59,30 @@ export function upgrade(item) {
   return item;
 }
 
-export function decode(payload) {
-  if (Array.isArray(payload)) {
-    return payload.map(record=>validate(upgrade({kind:'import', captured_at:record?.extracted_at, record})));
+// 普通 decode 不改变调用方的数据。文件导入独占 JSON.parse 的结果，可以逐项释放引用。
+export function* decodedSnapshots(payload, consume=false) {
+  const plain=Array.isArray(payload);
+  const items=plain ? payload : payload?.snapshots;
+  check(plain || (['1.0',exchangeVersion].includes(payload?.schema_version) && Array.isArray(items)));
+  const legacy=plain || payload.schema_version==='1.0';
+  for(let i=0;i<items.length;i++){
+    const value=items[i];
+    const item=plain ? {kind:'import',captured_at:value?.extracted_at,record:value} : value;
+    const valid=validate(legacy ? upgrade(item) : item);
+    if(consume) items[i]=null;
+    yield valid;
   }
-  check(['1.0',exchangeVersion].includes(payload?.schema_version) && Array.isArray(payload.snapshots));
-  return payload.snapshots.map(s=>validate(payload.schema_version==='1.0' ? upgrade(s) : s));
 }
-function score(s,key) {
+export function decode(payload) {
+  return Array.from(decodedSnapshots(payload));
+}
+// 每个快照只计算一次优先级，字段间共享，维持原有来源和时间比较顺序。
+function scores(s) {
   const r=s.record, time=Date.parse(s.captured_at), trust=rank[s.kind];
-  if(metrics.has(key)) return [time, Number(s.kind==='detail'), trust];
-  const result=[trust, -['title','authors','published_date'].filter(k=>!r[k]).length,
+  const standard=[trust, -['title','authors','published_date'].filter(k=>!r[k]).length,
     fields.filter(k=>r[k]!=null).length, time];
-  if(progress.has(key)) result.unshift([r.updated_date||'',r.completed_date||''].sort()[1]);
-  return result;
+  return {standard,progress:[[r.updated_date||'',r.completed_date||''].sort()[1],...standard],
+    metric:[time,Number(s.kind==='detail'),trust],extracted:[Date.parse(r.extracted_at)]};
 }
 function higher(a,b) {
   const i=a.findIndex((x,j)=>x!==b[j]);
@@ -77,15 +90,28 @@ function higher(a,b) {
 }
 export function merge(snapshots) {
   const row={}, selected={}, conflicts=[];
+  if(snapshots.length===1){
+    const r=snapshots[0].record;
+    for(const key of fields){
+      row[key]=r[key]??null;
+      if(row[key]!==null)selected[key]=0;
+    }
+    return {row,selected,conflicts};
+  }
+  const priorities=snapshots.map(scores);
   for(const key of fields) {
+    let group='standard';
+    if(key==='extracted_at')group='extracted';
+    else if(metrics.has(key))group='metric';
+    else if(progress.has(key))group='progress';
     let best=null;
     row[key]=null;
     snapshots.forEach((s,i)=>{
       const value=s.record[key];
       if(value==null)return;
-      const priority=key==='extracted_at' ? [Date.parse(value)] : score(s,key);
-      if(best && key!=='extracted_at' && JSON.stringify(row[key])!==JSON.stringify(value)
-          && !conflicts.includes(key)) conflicts.push(key);
+      const priority=priorities[i][group];
+      if(best && key!=='extracted_at' && row[key]!==value && !conflicts.includes(key)
+          && JSON.stringify(row[key])!==JSON.stringify(value)) conflicts.push(key);
       if(!best || higher(priority,best)){
         best=priority;
         row[key]=value;
