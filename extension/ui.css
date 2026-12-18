@@ -764,6 +764,16 @@ button:disabled {
   flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 长译文在图标旁换行，保留完整标签和工具栏内边距。 */
+.toolbar-actions button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .toolbar-hint {

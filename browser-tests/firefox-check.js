@@ -175,6 +175,26 @@ try {
   assert(desktop.body===375&&desktop.shell===375&&desktop.overflow,'D5 desktop '+JSON.stringify(desktop));
   popup2.remove();
 
+  // LAYOUT140: manager controls must stay inside their own row, even with wider labels.
+  const toolbarFrame=await sized('manage',380);
+  const toolbarDoc=toolbarFrame.contentDocument;
+  for(const code of codes){
+    await switchFrame(toolbarFrame,code);
+    for(const z of [1,1.25,1.5]){
+      toolbarDoc.body.style.zoom=z;
+      const remove=toolbarDoc.getElementById('delete-selected');
+      remove.style.letterSpacing=code==='fr' && z===1.5 ? '0.12em' : '';
+      const group=toolbarDoc.querySelector('.toolbar-actions').getBoundingClientRect();
+      for(const button of [remove,toolbarDoc.getElementById('refresh')]){
+        const box=button.getBoundingClientRect();
+        assert(box.width>0 && box.left>=group.left-1 && box.right<=group.right+1 &&
+          button.scrollWidth<=button.clientWidth+1 && button.scrollHeight<=button.clientHeight+1,
+          'toolbar '+code+' '+z+' '+button.id);
+      }
+    }
+  }
+  toolbarFrame.remove();
+
   // PERF130: pagination limits DOM and compact format 2 storage remains lossless.
   await api.clearWorks();
   const baseSnapshot=globalThis.fixture.snapshots[0];

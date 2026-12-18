@@ -214,6 +214,21 @@ try{
       return {docOverflow:doc.scrollWidth-doc.clientWidth,bodyOverflow:document.body.scrollWidth-document.body.clientWidth,
         wide,clipped,bodyWidth:document.body.getBoundingClientRect().width};
     })()`);
+    // A label can protrude into the toolbar padding even when the page has no scrollbar.
+    const toolbarOverflow=()=>ev(`(()=>{
+      const group=document.querySelector('.toolbar-actions');
+      const bounds=group.getBoundingClientRect();
+      return ['delete-selected','refresh'].filter(id=>{
+        const button=document.getElementById(id), label=button.querySelector('span');
+        const box=button.getBoundingClientRect();
+        const text=document.createRange();
+        text.selectNodeContents(label);
+        const rect=text.getBoundingClientRect();
+        return !rect.width || !rect.height || box.left<bounds.left-1 || box.right>bounds.right+1 ||
+          rect.left<box.left-1 || rect.right>box.right+1 || rect.bottom>box.bottom+1 ||
+          label.scrollWidth>label.clientWidth+1 || label.scrollHeight>label.clientHeight+1;
+      });
+    })()`);
     const switchPage=async(page,code)=>{
       await page(`(()=>{const s=document.querySelector('#ui-language');s.value=${JSON.stringify(code)};s.dispatchEvent(new Event('change'))})()`);
       await waitFor(page,'document.documentElement.lang==='+JSON.stringify(code),'D5 language '+code);
@@ -227,6 +242,18 @@ try{
           const m=await measure(page);
           assert.deepEqual([m.docOverflow,m.bodyOverflow,m.wide,m.clipped],[0,0,[],[]],
             `${name} ${code} ${z}: ${JSON.stringify(m)}`);
+          if(name==='manage'){
+            assert.deepEqual(await toolbarOverflow(),[],`toolbar ${code} ${z}`);
+            if(code==='fr' && z===1.5){
+              // Exercise wider glyphs without depending on a particular system font.
+              await ev('document.querySelector("#delete-selected").style.letterSpacing="0.12em"');
+              try {
+                assert.deepEqual(await toolbarOverflow(),[],'wide French toolbar label at 150%');
+              } finally {
+                await ev('document.querySelector("#delete-selected").style.removeProperty("letter-spacing")');
+              }
+            }
+          }
         }
         const hits=await page(`(()=>{const bad=[];for(const b of document.querySelectorAll('button')){if(!b.offsetWidth)continue;b.scrollIntoView({block:'center',inline:'center'});const r=b.getBoundingClientRect();const x=Math.min(innerWidth-1,Math.max(0,r.left+r.width/2));const y=Math.min(innerHeight-1,Math.max(0,r.top+r.height/2));const hit=document.elementFromPoint(x,y);if(!(hit===b||b.contains(hit)))bad.push(b.id||b.textContent.trim())}return bad})()`);
         assert.deepEqual(hits,[],`${name} ${code} clickability: ${JSON.stringify(hits)}`);
