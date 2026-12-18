@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本：浏览器扩展与 Python 工具可独立升级。AO3 Metadata Exchange 当前为 1.1（27 个字段，兼容导入 1.0）。
 
+## 1.4.1 — 2026-12-18 · 管理页工具栏 / Management toolbar
+
+- 修复法语等长按钮标签在窄屏放大时溢出的问题。六种语言新增布局回归检查。
+- Long toolbar labels wrap on narrow screens at high zoom. Added regression checks for all six locales.
+- Python 1.2.2、Exchange 1.1、IndexedDB 格式与扩展权限保持不变。
+
 ## 1.4.0 — 2026-12-18 · 分页搜索、紧凑存储与大批量导入优化 / Pagination, compact storage & bulk-import performance
 
 - 浏览器扩展 1.4.0：管理页每页 100 条分页（六语言页码、上一页/下一页、页码摘要），搜索/同人圈/完整性筛选变更重置第一页，删除/导入/刷新后夹紧有效页；跨页勾选保留，表头全选明确覆盖整个筛选集，删除确认框汇总跨页数量，筛选导出包含整个筛选集。搜索索引按数据版本/语言/筛选键缓存并在语言切换、删除、刷新后失效。

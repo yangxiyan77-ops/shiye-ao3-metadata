@@ -1,9 +1,9 @@
 # 拾页 · Shiye — AO3 Metadata
 
-**Version 1.4.0** — 浏览器扩展（Chrome / Edge / Firefox 桌面测试版）与 Python 离线工具（1.2.2）。
+**Version 1.4.1** — 浏览器扩展（Chrome / Edge / Firefox 桌面测试版）与 Python 离线工具（1.2.2）。
 一个只处理**元数据**的本地工具：从你有权查看的 AO3 作品页、列表页、已保存 HTML/EPUB 中提取结构化字段，保存在本机，支持 JSON/CSV 导出与浏览器 ⇄ Python 双向互通。本项目不是 AO3/OTW 官方产品，与 AO3/OTW 无隶属关系。
 
-> **v1.4.0** · [下载 / Downloads](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/releases/tag/v1.4.0) · [MIT](LICENSE) · [跨平台压力/CI 记录](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50209715815) · [兼容性报告](COMPATIBILITY_REPORT.md)
+> **v1.4.1** · [下载 / Downloads](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/releases/tag/v1.4.1) · [MIT](LICENSE) · [v1.4.0 跨平台压力记录](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50209715815) · [兼容性报告](COMPATIBILITY_REPORT.md)
 
 > **升级或回退前请先导出全量 JSON 备份**：管理页“导出 JSON”才是完整 Exchange 1.1 快照（CSV 只适合分析，不能用于恢复）；升级前请清空搜索/同人圈/完整性筛选并确认总数。表头“全选”覆盖当前筛选集全部记录（可跨页），筛选导出同样包含整个筛选集。当前 IndexedDB 使用 format 2 紧凑无损格式，**1.3.0 及更早的扩展不能直接读取**；降级请在独立浏览器配置中加载旧版并导入完整 JSON 恢复，不要直接覆盖原库。Firefox XPI 未签名，仅供独立配置临时加载，重启后会被移除。
 >
@@ -29,12 +29,12 @@
 
 **中文**　拾页包含两个可独立使用的离线工具：
 
-1. **浏览器扩展（v1.4.0，Manifest V3）**：仅在用户点击工具栏按钮后，用 `activeTab` + `scripting` 读取当前 AO3 公开页面的 DOM 并解析元数据。支持作品详情页（`/works/<ID>`、`/works/<ID>/chapters/<N>`）、同人圈列表（`/tags/<标签>/works`）与作品搜索（`/works/search`）。无需登录，无需常驻进程。弹窗显示页面类型、数量与采集统计；管理页提供搜索、同人圈筛选、27 字段详情、元数据完整性筛选（待采集详情、缺发布日期、缺合集名称等）、每页 100 条分页（搜索/同人圈/完整性筛选变更回到第一页，删除后夹紧有效页）、跨页勾选、删除所选、二次确认清空、导入合并与 JSON/CSV 导出；表头全选作用于当前筛选集全部记录（可跨页），有筛选时导出整个筛选集。导入按 512 条分批写入但共享同一事务，校验或写入失败整批回滚，重复及历史快照无损；IndexedDB 使用 format 2 紧凑无损存储以降低重复观测占用。数据保存在当前浏览器配置的 IndexedDB。
+1. **浏览器扩展（v1.4.1，Manifest V3）**：仅在用户点击工具栏按钮后，用 `activeTab` + `scripting` 读取当前 AO3 公开页面的 DOM 并解析元数据。支持作品详情页（`/works/<ID>`、`/works/<ID>/chapters/<N>`）、同人圈列表（`/tags/<标签>/works`）与作品搜索（`/works/search`）。无需登录，无需常驻进程。弹窗显示页面类型、数量与采集统计；管理页提供搜索、同人圈筛选、27 字段详情、元数据完整性筛选（待采集详情、缺发布日期、缺合集名称等）、每页 100 条分页（搜索/同人圈/完整性筛选变更回到第一页，删除后夹紧有效页）、跨页勾选、删除所选、二次确认清空、导入合并与 JSON/CSV 导出；表头全选作用于当前筛选集全部记录（可跨页），有筛选时导出整个筛选集。导入按 512 条分批写入但共享同一事务，校验或写入失败整批回滚，重复及历史快照无损；IndexedDB 使用 format 2 紧凑无损存储以降低重复观测占用。数据保存在当前浏览器配置的 IndexedDB。
 2. **Python 工具（v1.2.2）**：离线解析本地 HTML（保存的列表页、详情页、下载版前言）与 EPUB，命令行导出 JSON/CSV 或一次性生成完整 bundle（含 `library.json`、`library.csv`、`library.sources.json`、`extraction_report.json`、`exchange.json`）。提供 Windows 中文交互菜单与启动器。默认完全离线；只有显式传入 `--online` 时才受控读取单个公开作品链接，并实时检查 `robots.txt`、限速与冷却。1.2.2 修复快照合并对同秒不同毫秒 UTC 时间戳的比较，保留胜出原时间字符串；Exchange 保持 1.1。
 
 **English**　Shiye ships two independently usable offline tools:
 
-1. **Browser extension (v1.4.0, Manifest V3)** on Chrome, Edge and desktop Firefox (temporary XPI test build): after an explicit user click it reads only the current AO3 public page DOM through `activeTab` and `scripting`, extracts metadata from work detail, fandom listing and work search pages, and stores snapshots in local IndexedDB. Popup shows page kind, count and capture statistics; manager provides search, fandom filter, 27-field detail view, metadata-completeness filters, 100-row pagination (filters reset to page 1 and deletion clamps to a valid page), cross-page selection, selected deletion, two-step clear confirmation, merge-on-import and JSON/CSV export; the header checkbox selects the entire filtered set across pages and filtered exports cover every page. Imports write in batches of 512 within one transaction, rolling back the entire import on validation or write failure while preserving duplicates and historical snapshots; IndexedDB uses compact lossless format 2.
+1. **Browser extension (v1.4.1, Manifest V3)** on Chrome, Edge and desktop Firefox (temporary XPI test build): after an explicit user click it reads only the current AO3 public page DOM through `activeTab` and `scripting`, extracts metadata from work detail, fandom listing and work search pages, and stores snapshots in local IndexedDB. Popup shows page kind, count and capture statistics; manager provides search, fandom filter, 27-field detail view, metadata-completeness filters, 100-row pagination (filters reset to page 1 and deletion clamps to a valid page), cross-page selection, selected deletion, two-step clear confirmation, merge-on-import and JSON/CSV export; the header checkbox selects the entire filtered set across pages and filtered exports cover every page. Imports write in batches of 512 within one transaction, rolling back the entire import on validation or write failure while preserving duplicates and historical snapshots; IndexedDB uses compact lossless format 2.
 2. **Python tool (v1.2.2)**: offline parser for saved AO3 HTML listings/details/download prefaces and EPUBs, exporting JSON/CSV or a single-pass bundle (`library.json`, `library.csv`, `library.sources.json`, `extraction_report.json`, `exchange.json`). Includes a Chinese interactive menu and Windows launcher. Fully offline by default; only an explicit `--online` call reads one public work URL with live `robots.txt` checks, throttling and cooldown. Version 1.2.2 compares `extracted_at` by UTC instant when merging snapshots, fixing same-second millisecond ties while preserving the original winning timestamp; Exchange remains 1.1.
 
 扩展没有后台脚本、全站主机权限、content script、自动翻页或网络请求；不保存章节正文、原始 HTML 或 Notes。备份与本地数据库包含作者和摘要，请妥善保管。
@@ -57,6 +57,10 @@ Use the globe selector in the popup or manager to switch between Simplified Chin
 
 ## 兼容性与验证矩阵 / Compatibility matrix
 
+[工具栏修复验证 / Toolbar regression](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50259251974) · Windows 和 macOS 的 Chrome、Edge、Firefox 以及 Ubuntu 的 Chrome、Firefox 均通过。测试覆盖 380px 窄窗口、六种语言与 100%、125%、150% CSS 模拟缩放。Linux Edge 未运行。本次未重跑大规模压力测试。
+
+The toolbar fix passed automated tests on Windows and macOS (Chrome, Edge, Firefox) and Ubuntu (Chrome, Firefox). The tests use synthetic data and CSS zoom. Large-scale results below refer to v1.4.0.
+
 | 平台 Platform | Chrome | Edge | Firefox (desktop) | 说明 Notes |
 |---|---|---|---|---|
 | Windows 11 x64 | 159.0.8154.59 ✅ 功能 + 合成 5 万 | 159.0.4402.55 ✅ 功能 + 合成 5 万 | 159.0 ✅ 功能（未跑大规模压力） | **本地隔离实测**：合成数据、双向互通、原地升级；Firefox 用 Selenium 4.55.0 / geckodriver 0.37.1 临时载入实际测试 XPI |
@@ -77,14 +81,14 @@ Use the globe selector in the popup or manager to switch between Simplified Chin
 **Chrome / Edge 桌面**（已实测）
 
 1. 退出前先在旧版弹窗/管理页导出全部 JSON 备份（清空筛选并确认总数；CSV 不能用于恢复）。
-2. 将 `shiye-1.4.0-chromium.zip` 解压到固定目录（根目录直接包含 `manifest.json`），不要使用临时目录。
+2. 将 `shiye-1.4.1-chromium.zip` 解压到固定目录（根目录直接包含 `manifest.json`），不要使用临时目录。
 3. 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，选择“加载已解压的扩展”并选中该目录；可固定工具栏。
 4. 升级时把新文件覆盖到原加载目录，在扩展管理页点击“重新加载”，刷新 AO3 标签页；保持浏览器配置与扩展 ID 以保留原 IndexedDB 和语言偏好。
 
 **Firefox 桌面 140+（未签名测试）**
 
 1. 使用独立的临时浏览器配置；先在旧版导出 JSON 备份。
-2. 打开 `about:debugging#/runtime/this-firefox`，选择“临时载入附加组件”，打开 `shiye-1.4.0-firefox-test.xpi`。
+2. 打开 `about:debugging#/runtime/this-firefox`，选择“临时载入附加组件”，打开 `shiye-1.4.1-firefox-test.xpi`。
 3. 临时附加组件在 Firefox 重启后会被移除，且可能需要重新加载；正式分发必须经 Mozilla 签名或在 AMO 发布。详见 [安装与升级](INSTALL_UPGRADE.md) 与 Mozilla 官方说明。
 
 详细步骤、升级/回滚、数据保留、故障排查见 [INSTALL_UPGRADE.md](INSTALL_UPGRADE.md) 与 [docs/browser.md](docs/browser.md)。
@@ -196,7 +200,7 @@ A：不会。扩展无 `host_permissions`/`background`/`content_scripts`，CSP `
 A：只支持 `https://archiveofourown.org` 的作品详情、同人圈列表与作品搜索公开路由；登录、验证、访问限制、年龄确认、验证码、非 AO3 页面或结构不符页面按设计拒绝。请确认浏览器地址与页面是否公开可读。
 
 **Q：数据存在哪里？如何备份/迁移？**
-A：扩展数据在浏览器当前配置的 IndexedDB（`ao3-metadata`，1.4.0 使用 format 2 紧凑无损格式），界面语言在扩展 `localStorage`；更换配置文件、卸载扩展或移动目录可能使原数据不可用。随时在管理页清空筛选并导出 JSON 留作完整全库备份，再在另一配置“导入备份”合并；CSV 不能用于恢复。表头“全选”和筛选导出都覆盖当前筛选集全部记录（可跨页），升级/降级前务必确认导出的是全库。1.3.0 及更早版本不能直接读取 format 2 数据库；降级请在独立配置中使用完整 JSON 备份恢复，不要用旧版覆盖原库。Python 输出在用户指定目录；`library.json`/`library.csv` 与 `exchange.json` 可长期保存（含作者和摘要）。
+A：扩展数据在浏览器当前配置的 IndexedDB（`ao3-metadata`，1.4.1 使用 format 2 紧凑无损格式），界面语言在扩展 `localStorage`；更换配置文件、卸载扩展或移动目录可能使原数据不可用。随时在管理页清空筛选并导出 JSON 留作完整全库备份，再在另一配置“导入备份”合并；CSV 不能用于恢复。表头“全选”和筛选导出都覆盖当前筛选集全部记录（可跨页），升级/降级前务必确认导出的是全库。1.3.0 及更早版本不能直接读取 format 2 数据库；降级请在独立配置中使用完整 JSON 备份恢复，不要用旧版覆盖原库。Python 输出在用户指定目录；`library.json`/`library.csv` 与 `exchange.json` 可长期保存（含作者和摘要）。
 
 **Q：采集会保存小说正文吗？**
 A：不会。只提取 27 个元数据字段；HTML/EPUB 只读有界前言，不导出章节正文、原始 HTML 或 Notes。

@@ -1,4 +1,10 @@
-# 兼容性报告 / Compatibility Report — Shiye v1.4.0
+# 兼容性报告 / Compatibility Report — Shiye v1.4.1
+
+[工具栏修复验证 / Toolbar regression](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50259251974) · Windows 和 macOS 的 Chrome、Edge、Firefox 以及 Ubuntu 的 Chrome、Firefox 均通过。测试覆盖 380px 窄窗口、六种语言与 100%、125%、150% CSS 模拟缩放。Linux Edge 未运行。本次未重跑大规模压力测试。
+
+The toolbar fix passed automated tests on Windows and macOS (Chrome, Edge, Firefox) and Ubuntu (Chrome, Firefox). The tests use synthetic data and CSS zoom. Large-scale results below refer to v1.4.0.
+
+## v1.4.0 历史基线 / Previous baseline
 
 **验收环境**：Windows 11 x64 本机；Python 3.14.8（wheel 要求 ≥3.11）；Node.js 24.21.0；uv 0.12.22；Chrome 159.0.8154.59；Edge 159.0.4402.55；Firefox 159.0（未签名临时 XPI，功能回归证据来自发布前开发分支记录，本次发布未重跑大规模压力）。所有测试使用临时隔离配置与合成/授权离线数据，不访问线上 AO3，不操作用户日常浏览器配置。
 

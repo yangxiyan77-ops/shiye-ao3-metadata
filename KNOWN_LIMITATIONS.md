@@ -1,6 +1,6 @@
 # 已知限制与未验证项 / Known Limitations & Unverified Items
 
-本文档对应 Shiye v1.4.0（扩展 1.4.0，Python 1.2.2，Exchange 1.1）。发布前请与 [COMPATIBILITY_REPORT.md](COMPATIBILITY_REPORT.md) 一并阅读。
+本文档对应 Shiye v1.4.1（扩展 1.4.1，Python 1.2.2，Exchange 1.1）。请与 [COMPATIBILITY_REPORT.md](COMPATIBILITY_REPORT.md) 一并阅读。
 
 ## 1. 真实样本与页面覆盖 / Real samples & page coverage
 
@@ -13,7 +13,7 @@
 ## 2. 平台与浏览器 / Platforms & browsers
 
 - **Windows 11 x64** 本地实际运行验证：Chrome 159.0.8154.59、Edge 159.0.4402.55、Firefox 159.0（本地 Playwright 缓存构建，未签名临时 XPI）。Windows 本机合成 5 万作品导入在 Chrome 与 Edge 均通过；Firefox 仅做功能回归，未跑大规模性能脚本。
-- **跨平台压力与集成复测**（[GitHub Actions 运行 50209715815](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50209715815)，测试分支 `ci/perf-77807d4`，扩展源码与发布版本一致）**整体非全绿，用户已知限制并授权发布**：
+- **跨平台压力与集成复测**（[GitHub Actions 运行 50209715815](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50209715815)，测试分支 `ci/perf-77807d4`，对应 v1.4.0，v1.4.1 仅调整布局及版本号）**整体非全绿，用户已知限制并授权发布**：
   - Ubuntu Chrome（159.0.8154.58）合成 5 万条导入、列表与快照通过；Ubuntu Edge 因 SUID 沙箱启动错误未能加载扩展，Linux Edge 未验证。
   - macOS 15.8.3 Intel：Chrome/Edge 合成 5 万条与 `100 作品 × 100 轮` 快照场景通过；本轮 Intel 精确搜索与翻页观测耗时高于上一轮，需同环境重复确认，不能据此断言普遍退化。
   - macOS 15.8.3 Apple 芯片（arm64）：Chrome/Edge 合成 1 万条与快照场景通过；5 万条在导入前被测试脚本的空闲内存保护（可用内存低于 1.6 GiB 时跳过）拦截，因此 5 万条未完成、对应云端任务显示失败，不能当作通过或优化后内存上限结论。

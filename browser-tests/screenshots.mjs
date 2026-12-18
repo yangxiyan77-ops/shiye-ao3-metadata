@@ -151,7 +151,7 @@ try {
   </style><h1>拾页 × Python 双向互通</h1>
   <p class="sub">同一份 AO3 Metadata Exchange 1.1 快照模型 · 全程本地文件 · 扩展不联网、不自动翻页 · 合成数据示意</p>
   <div class="flow">
-    <div class="box"><h2>① 浏览器扩展 v1.4.0</h2><p>弹窗/管理页采集当前页；导出 <code>JSON</code> 备份（27 字段、严格白名单）或 <code>CSV</code> 合并视图。备份含作者与摘要，请妥善保管。</p></div>
+    <div class="box"><h2>① 浏览器扩展 v1.4.1</h2><p>弹窗/管理页采集当前页；导出 <code>JSON</code> 备份（27 字段、严格白名单）或 <code>CSV</code> 合并视图。备份含作者与摘要，请妥善保管。</p></div>
     <div class="arrow">→</div>
     <div class="box"><h2>② Python CLI v1.2.2</h2><p><code>ao3meta backup.json data/books --bundle output</code><br>一次解析生成 <code>library.json</code>、<code>library.csv</code>、<code>library.sources.json</code>、<code>extraction_report.json</code> 与 <code>exchange.json</code>。</p></div>
     <div class="arrow">→</div>
