@@ -128,6 +128,19 @@ function scanBackup(json,chunk=17){
   return {rows:Array.from(batches,items=>Array.from(items)),reads};
 }
 
+test('file normalization keeps public inputs intact and rejects invalid dates',()=>{
+  const raw={...s,record:{...s.record,authors:['A',' A '],additional_tags:['B','B','A']}};
+  const copy=structuredClone(raw);
+  const expected=validate(raw);
+  assert.deepEqual(raw,copy);
+  assert.deepEqual(expected.record.authors,['A']);
+  assert.deepEqual(expected.record.additional_tags,['B','A']);
+  const payload={schema_version:'1.1',snapshots:[raw]};
+  assert.deepEqual(scanBackup(JSON.stringify(payload)).rows.flat(),[expected]);
+  const bad='2025-02-29T12:00:00Z';
+  assert.throws(()=>validate({...raw,captured_at:bad,record:{...raw.record,extracted_at:bad}}));
+});
+
 test('large backup scanner preserves UTF-8, escapes, BOM, reversed keys and nested values',()=>{
   const item={...s,record:{...s.record,summary:'🌙 "a\\b", [ ] }',collections:['青,茶','A "B"']}};
   const payload={other:[1,2],snapshots:[item,s],schema_version:'1.1',extras:{a:[]}};

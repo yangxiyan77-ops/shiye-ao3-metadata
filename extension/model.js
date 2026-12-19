@@ -10,10 +10,14 @@ function check(condition) {
 }
 function instant(v) {
   check(typeof v==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(Z|\+00:00)$/.test(v));
-  check(Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,19)===v.slice(0,19));
+  const parsed=new Date(v);
+  check(Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,19)===v.slice(0,19));
   return v;
 }
 export function validate(item) {
+  return normalize(item,false);
+}
+function normalize(item,consume) {
   const legacy = item?.legacy_schema === '1.0' && item.kind === 'detail' && item.record?.collections === null;
   check(item && Object.keys(item).length===(legacy?4:3) && typeof item.kind==='string' && Object.hasOwn(rank,item.kind));
   const r=item.record;
@@ -21,7 +25,8 @@ export function validate(item) {
   check(typeof r.work_id==='string' && /^[1-9]\d*$/.test(r.work_id) &&
     r.source_url==='https://archiveofourown.org/works/'+r.work_id);
   instant(r.extracted_at);
-  const record={};
+  // 仅允许导入器复用其私有解析结果，公开 validate/decode 不修改调用方数据。
+  const record=consume?r:{};
   for(const key of fields) {
     let v=r[key];
     if(v!==null) {
@@ -29,7 +34,8 @@ export function validate(item) {
         check(Array.isArray(v) && v.length);
         v=v.map(x=>{check(typeof x==='string');return text(x)});
         check(v.every(Boolean));
-        if(v.length>1)v=[...new Set(v)];
+        if(v.length===2 && v[0]===v[1])v.pop();
+        else if(v.length>2)v=[...new Set(v)];
       } else if(metrics.has(key)||['words','chapters_current','chapters_total'].includes(key)) {
         check(Number.isSafeInteger(v) && v>=0);
       } else if(key==='completed') check(typeof v==='boolean');
@@ -42,7 +48,8 @@ export function validate(item) {
     }
     record[key]=v;
   }
-  const snapshot = {kind:item.kind,captured_at:instant(item.captured_at),record};
+  const captured_at=item.captured_at===r.extracted_at?r.extracted_at:instant(item.captured_at);
+  const snapshot = {kind:item.kind,captured_at,record};
   if (legacy) snapshot.legacy_schema = '1.0';
   return snapshot;
 }
@@ -68,7 +75,7 @@ export function* decodedSnapshots(payload, consume=false) {
   for(let i=0;i<items.length;i++){
     const value=items[i];
     const item=plain ? {kind:'import',captured_at:value?.extracted_at,record:value} : value;
-    const valid=validate(legacy ? upgrade(item) : item);
+    const valid=normalize(legacy ? upgrade(item) : item,consume);
     if(consume) items[i]=null;
     yield valid;
   }

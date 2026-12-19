@@ -13,6 +13,14 @@ export async function largeImport(api,sample,doc){
   const [first]=await api.backup(['1']);
   if(first.snapshots.length!==1 || first.snapshots[0].record.summary!==summary.trim())
     throw Error('backup mismatch');
+  // 改动前一批末尾的记录，在纯新增与混合批次交界验证合并次序。
+  const changed={...snapshots[511],kind:'detail',record:{...snapshots[511].record,hits:712}};
+  const later={...changed,record:{...changed.record,hits:713},captured_at:'2099-01-01T00:00:00Z'};
+  await api.clearWorks();
+  const mixed=await api.importFile(blob([...snapshots.slice(0,512),changed,...snapshots.slice(512),later]));
+  const [stored]=await api.backup(['512']);
+  if(mixed.added!==1050 || mixed.duplicates!==2 || stored.snapshots.length!==3 ||
+      stored.row.hits!==713)throw Error('new and mixed batch ordering');
   const slim=await api.library({compact:true});
   if(slim.length!==1050 || slim.some(e=>'summary' in e.row))throw Error('list projection');
   if((await api.readWork('1')).summary!==summary.trim())throw Error('read single detail');

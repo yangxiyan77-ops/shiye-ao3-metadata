@@ -80,7 +80,15 @@ if(typeof FileReaderSync!=='undefined'){
   self.onmessage=async({data:file})=>{
     try{
       const reader=new FileReaderSync();
-      const read=(a,b)=>new Uint8Array(reader.readAsArrayBuffer(file.slice(a,b)));
+      // 缓存相邻的读取范围，减少重复创建 Blob 切片和同步 I/O。
+      let offset=-1,block;
+      const read=(a,b)=>{
+        if(!block || a<offset || b>offset+block.length){
+          offset=a;
+          block=new Uint8Array(reader.readAsArrayBuffer(file.slice(a,Math.max(b,a+2*CHUNK))));
+        }
+        return block.subarray(a-offset,b-offset);
+      };
       const {batches,sizeHint}=indexBackup(read,file.size);
       self.postMessage({value:await writeBatches(batches,sizeHint)});
     }catch(error){

@@ -240,6 +240,16 @@ function newEntry(id,item){
 function combinedEntry(id,previous,incoming){
   if(!previous && incoming.length===1)return newEntry(id,incoming[0]);
   const compact=isCompact(previous);
+  // 单快照条目重导时直接比较完整字段，省掉历史重放与临时索引。
+  // 不依赖哈希命中，旧记录缺 collections 时仍走迁移逻辑。
+  if(compact && previous.observations.length===1 && incoming.length===1 &&
+     Object.hasOwn(previous.row,'collections')){
+    const old=previous.observations[0], item=incoming[0];
+    if(old.k===item.kind && old.l===item.legacy_schema &&
+       (old.t===item.captured_at || instant(old.t)===instant(item.captured_at)) &&
+       (old.x===item.record.extracted_at || instant(old.x)===instant(item.record.extracted_at)) &&
+       bodyMatches(previous.row,item.record))return null;
+  }
   const observations=!previous ? [] : compact ? previous.observations :
     encodeSnapshots(previous.snapshots.map(upgrade));
   const originalSize=observations.length;
@@ -300,30 +310,40 @@ export function writeBatches(batches,size){
         processed++;
       }
       if(!groups.size)throw Error('请检查 AO3 Exchange 版本及数据格式');
-      // 最后一项请求成功后再提交下一组，避免一次排队数万条请求。
-      let last;
+      // 只有纯新增批次才能在半途准备下一批，此时整批 put 已经排队。
+      // 混合批次必须等到最后一个请求，避免下一批读到尚未合并的旧快照。
+      let last, midway, remaining=Math.ceil(groups.size/2);
+      // 一个事务内的 get 回调按提交顺序执行。整批复用一个处理器并及时释放记录。
+      const pending=[];
+      let cursor=0;
+      const consume=guard(event=>{
+        const previous=event.target.result;
+        const id=pending[cursor++];
+        if(!previous)added++;
+        const entry=combinedEntry(id,previous,groups.get(id));
+        groups.delete(id);
+        if(entry)db.put(entry);
+      });
       for(const [id,items] of groups){
         if(known && !known.has(id)){
           known.add(id);
           added++;
           last=db.put(combinedEntry(id,null,items));
+          if(--remaining===0)midway=last;
         }else{
+          pending.push(id);
           last=db.get(id);
-          last.onsuccess=guard(event=>{
-            const previous=event.target.result;
-            if(!previous)added++;
-            const entry=combinedEntry(id,previous,items);
-            if(entry)db.put(entry);
-          });
+          last.onsuccess=consume;
         }
       }
-      last.addEventListener('success',guard(batch));
+      const ready=pending.length?last:midway;
+      ready.addEventListener('success',guard(batch));
     }
     db.count().onsuccess=guard(event=>{
       initial=event.target.result;
       if(!initial)known=new Set();
       // 大批量追加时仅预取主键。小文件不为查重扫描整个库。
-      if(initial && size>=BATCH && initial<=size*2){
+      if(initial && size>=BATCH && initial!==size && initial<=size*2){
         db.getAllKeys().onsuccess=guard(e=>{known=new Set(e.target.result);batch()});
       }else batch();
     });
