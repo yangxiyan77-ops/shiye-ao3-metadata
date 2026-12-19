@@ -20,7 +20,7 @@ try {
 
 // Increase the CDP command timeout on shared runners, and await both module imports.
 const prefix='browser-tests/';
-const harness=readFileSync(prefix+'browser.mjs','utf8').replace('},15000);','},180000);');
+const harness=readFileSync(prefix+'browser.mjs','utf8').replace(/},(15000|90000)\);/,'},180000);');
 const perf=readFileSync(prefix+'perf.mjs','utf8').replace('./browser.mjs','./ci-browser.mjs')
   .replace(/await page\('import\("\.\/api\.js"\).*?;void 0'\);/,
     `await page('Promise.all([import("./api.js"),import("./store.js")]).then(([a,s])=>{globalThis.api=a;globalThis.store=s})');`)
