@@ -529,7 +529,8 @@ try{
     assert.deepEqual([bulk.count,bulk.distinct,bulk.added,bulk.final],[1024,1024,1024,2048]);
     assert.deepEqual(bulk.picked,[2,1]);
     assert.deepEqual(bulk.flags,[true,true]);
-    assert.equal(await ev(`(${largeImport})(api,${JSON.stringify(sample.snapshots[0])})`),true);
+    await setSearch('');
+    assert.equal(await ev(`(${largeImport})(api,${JSON.stringify(sample.snapshots[0])},document)`),true);
     console.log('Large file concurrent import, Unicode and late rollback ok');
     console.log('IMPORT140 cross-batch duplicate, rollback, concurrency, summary and count ok');
     console.log('PERF130 pagination, search cache, compact lossless storage ok');

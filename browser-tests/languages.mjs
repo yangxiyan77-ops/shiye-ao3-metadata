@@ -38,6 +38,7 @@ export async function checkLanguages(manager, popup) {
     document.querySelector('.row-check').click();
     document.querySelector('.title-button').click();
   })()`);
+  await waitFor(manager, '!document.querySelector("#detail-modal").hidden', 'Detail did not load');
   for (const code of languages.keys()) {
     const tr = key => translate(key, code);
     await switchTo(popup, code);

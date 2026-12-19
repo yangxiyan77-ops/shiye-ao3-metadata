@@ -1,5 +1,5 @@
 // Run in a disposable extension profile with an empty library.
-export async function largeImport(api,sample){
+export async function largeImport(api,sample,doc){
   const summary='星🌙, ] } [ " \\ '.repeat(120);
   const snapshots=Array.from({length:1050},(_,i)=>({...sample,record:{
     ...sample.record,summary,work_id:String(i+1),source_url:'https://archiveofourown.org/works/'+(i+1)
@@ -13,7 +13,28 @@ export async function largeImport(api,sample){
   const [first]=await api.backup(['1']);
   if(first.snapshots.length!==1 || first.snapshots[0].record.summary!==summary.trim())
     throw Error('backup mismatch');
+  const slim=await api.library({compact:true});
+  if(slim.length!==1050 || slim.some(e=>'summary' in e.row))throw Error('list projection');
+  if((await api.readWork('1')).summary!==summary.trim())throw Error('read single detail');
+  const wait=async fn=>{
+    for(let i=0;i<150;i++){
+      if(fn())return;
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    throw Error('manager detail timeout');
+  };
+  doc.querySelector('#refresh').click();
+  await wait(()=>!doc.querySelector('#refresh').disabled && doc.querySelector('.row-detail-button'));
+  for(const button of ['.row-detail-button','.title-button']){
+    doc.querySelector(button).click();
+    await wait(()=>!doc.querySelector('#detail-modal').hidden);
+    if(doc.querySelector('#detail-body').textContent.indexOf(summary.trim())<0)
+      throw Error('lazy detail not restored');
+    doc.querySelector('#detail-close').click();
+    if(doc.querySelector('#detail-body').textContent)throw Error('detail still retained');
+  }
   await api.clearWorks();
+  if(await api.readWork('1')!==null)throw Error('deleted detail still visible');
   let rejected=false;
   try{await api.importFile(blob([...snapshots,{}]))}catch(e){
     rejected=e.message==='请检查 AO3 Exchange 版本及数据格式';

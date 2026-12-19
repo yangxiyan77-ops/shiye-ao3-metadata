@@ -202,7 +202,22 @@ function summary(entry){
   return {row:currentRow(entry),hasDetail,checkedCollections};
 }
 export const entries=ids=>scan(currentEntry,ids);
-export const library=()=>scan(summary);
+// 管理页只长期持有列表和筛选字段。详情、导出仍读完整记录。
+function listSummary(entry){
+  const info=summary(entry);
+  const {work_id,source_url,title,authors,fandoms,rating,language,words,chapters_current,
+    chapters_total,completed,published_date,updated_date,completed_date,collections}=info.row;
+  info.row={work_id,source_url,title,authors,fandoms,rating,language,words,chapters_current,
+    chapters_total,completed,published_date,updated_date,completed_date,collections};
+  return info;
+}
+export const library=({compact=false}={})=>scan(compact?listSummary:summary);
+export const readWork=id=>transaction('readonly',(db,done,guard)=>{
+  db.get(id).onsuccess=guard(event=>{
+    const entry=event.target.result;
+    done(entry?currentRow(entry):null);
+  });
+});
 export const listWorks=ids=>scan(currentRow,ids);
 export const countWorks=()=>transaction('readonly',(db,done)=>{db.count().onsuccess=e=>done(e.target.result)});
 export const removeWork=id=>transaction('readwrite',db=>db.delete(id));

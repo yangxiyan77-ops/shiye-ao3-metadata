@@ -1,7 +1,7 @@
 import {csv,validate,exchangeVersion} from './model.js';
 import {entries,save,listWorks,importParsed} from './store.js';
 import {clearWorks as clearStore} from './store.js';
-export {removeWork,library,countWorks} from './store.js';
+export {removeWork,library,readWork,countWorks} from './store.js';
 export {listWorks};
 export function workUrl(record){
   if(!/^[1-9]\d*$/.test(record.work_id))return null;

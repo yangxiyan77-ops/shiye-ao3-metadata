@@ -1,4 +1,4 @@
-import { library, workUrl, lastFailures, observeFailures, exportWorks, importFile, removeWork, clearWorks } from './api.js';
+import { library, readWork, workUrl, lastFailures, observeFailures, exportWorks, importFile, removeWork, clearWorks } from './api.js';
 import { errorText, locale, setupLanguage, t } from './i18n.js';
 
 const FIELD_LABELS = Object.freeze({
@@ -442,7 +442,7 @@ function buildRow(record) {
   const titleButton = make('button', 'title-button', title);
   titleButton.type = 'button';
   titleButton.dataset.testid = 'title-button';
-  titleButton.addEventListener('click', () => openDetail(record));
+  titleButton.addEventListener('click', () => loadDetail(record));
   titleLine.append(titleButton);
   const rating = toText(record.rating).trim();
   if (rating) titleLine.append(make('span', 'rating-chip', rating));
@@ -517,7 +517,7 @@ function buildRow(record) {
   detailButton.type = 'button';
   detailButton.dataset.testid = 'detail-button';
   detailButton.setAttribute('aria-label', t('查看《{0}》的完整元数据', title));
-  detailButton.addEventListener('click', () => openDetail(record));
+  detailButton.addEventListener('click', () => loadDetail(record));
   actionsCell.append(detailButton);
   row.append(actionsCell);
 
@@ -623,7 +623,7 @@ function renderWorks({ resetPage = false } = {}) {
 
 async function loadWorks({ reportError = true } = {}) {
   try {
-    const entries = await library();
+    const entries = await library({ compact: true });
     const list = [];
     state.details = new Set();
     state.collectionChecks = new Set();
@@ -693,6 +693,28 @@ function formatDetailValue(field, record) {
   return make('span', '', toText(value));
 }
 
+// 连续点击时只接受最后一次查询，翻页后丢弃旧行的响应。
+let detailRequest = 0;
+async function loadDetail(row) {
+  const request = ++detailRequest;
+  const current = () => {
+    const start = (state.page - 1) * PAGE_SIZE;
+    return request === detailRequest && !state.activeModal &&
+      state.visible.slice(start, start + PAGE_SIZE).includes(row);
+  };
+  try {
+    const record = await readWork(row.work_id);
+    if (!current()) return;
+    if (!record) {
+      await loadWorks();
+      return;
+    }
+    openDetail(record);
+  } catch {
+    if (current()) setStatus('暂时无法读取作品', 'error');
+  }
+}
+
 function openDetail(record) {
   if (!record) return;
   state.detailRecord = record;
@@ -741,7 +763,10 @@ function openModal(modal, focusTarget) {
 function closeModal(modal) {
   if (!modal) return;
   modal.hidden = true;
-  if (modal === el.detailModal) state.detailRecord = null;
+  if (modal === el.detailModal) {
+    state.detailRecord = null;
+    clearNode(el.detailBody);
+  }
   modal.dataset.busy = 'false';
   if (state.activeModal === modal) state.activeModal = null;
   if (!document.querySelector('.modal-backdrop:not([hidden])')) {

@@ -2,6 +2,12 @@
 
 本文档对应 Shiye v1.4.1（扩展 1.4.1，Python 1.2.2，Exchange 1.1）。请与 [COMPATIBILITY_REPORT.md](COMPATIBILITY_REPORT.md) 一并阅读。
 
+## 未发布分支 / Unreleased changes
+
+当前分支只在用户发起导入时启动本地专用线程。2 MiB 及以上按两遍读取，批次按完整记录切分，单个超大快照仍须完整解析。内存还受外层属性、索引、同一作品的长历史、管理页列表及完整导出的影响。大型文件第一次导入可能略慢。下文有关整份文件解析的描述对应已发布 v1.4.1。
+
+Large imports now use two passes in a local worker. Batch boundaries never split a record. Huge individual snapshots, envelope properties, indexes, long histories, list data and full exports can still consume substantial memory. First imports can take longer. The whole-file parsing notes below refer to the published release.
+
 ## 1. 真实样本与页面覆盖 / Real samples & page coverage
 
 - 真实离线样本仅限此前授权目录中的 **1 份官方下载版 HTML** 与 **2 页真实 Fandom 列表**（共 40 卡片，离线只读）；搜索结果页、详情页、EPUB、具名合集与非空互动数的正例主要依赖**合成数据**。

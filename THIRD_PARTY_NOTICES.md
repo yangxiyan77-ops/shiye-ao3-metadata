@@ -10,7 +10,7 @@ Shiye is licensed under [MIT](LICENSE). Third-party components retain their own 
 
 ## 本项目代码与打包资源 / Project code and bundled assets
 
-- 扩展与 Python 源码为本项目原创实现；扩展 `extension/` 目录仅 12 个文件（JS/CSS/HTML/JSON），**没有第三方字体文件、图片、代码库或远程资源**。
+- 扩展与 Python 源码为本项目原创实现；扩展 `extension/` 目录仅含本项目的源码文件（JS/CSS/HTML/JSON），**没有第三方字体文件、图片、代码库或远程资源**。
 - `extension/ui.css` 使用系统字体栈（`--font-sans` / `--font-serif` / `--font-mono`），无 `@font-face`、无 `url()` 外部资源；图标均为 `popup.html` / `manage.html` 内联 SVG 路径。
 - 测试材料 `examples/synthetic.*`、`shared/example.json`、`shared/list.html`、`shared/detail.html` 与 `browser-tests/synthetic.mjs` 均为合成数据，不包含真实 AO3 作品或第三方版权文本。
 - 扩展无外部 URL 依赖（除代码中的 `https://archiveofourown.org` 路由校验字符串）；Python 默认离线。

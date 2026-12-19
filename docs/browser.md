@@ -1,6 +1,9 @@
 # 拾页 · Chrome / Edge / Firefox
 
-当前扩展版本 **1.4.1**（Manifest V3）。扩展与 Python 工具 1.2.2 共用 AO3 Metadata Exchange 1.1（27 字段），详见 [交换格式](exchange.md)、[隐私说明](../PRIVACY.md)、[安装升级](../INSTALL_UPGRADE.md) 与 [已知限制](../KNOWN_LIMITATIONS.md)。
+本地开发分支在 v1.4.1 之上优化导入，尚未发布。下文的安装包名和历史验收对应已发布版本。
+This branch includes unreleased import changes. Package names and historical checks below refer to the published version.
+
+已发布扩展版本 **1.4.1**（Manifest V3）。扩展与 Python 工具 1.2.2 共用 AO3 Metadata Exchange 1.1（27 字段），详见 [交换格式](exchange.md)、[隐私说明](../PRIVACY.md)、[安装升级](../INSTALL_UPGRADE.md) 与 [已知限制](../KNOWN_LIMITATIONS.md)。
 
 ## 安装（中文）
 
@@ -18,7 +21,7 @@
 2. 点击工具栏“拾页”，弹窗先显示识别到的页面类型与数量；确认后点击“采集当前页面”。
 3. 弹窗显示新增、重复、失败与当前总数。管理页可搜索标题/作者、按同人圈筛选、查看 27 字段详情（含合集 `collections`）、使用元数据完整性筛选（全部作品、有/缺发布日期、有完结日期、有/缺合集名称、待采集详情）、分页浏览（每页 100 条，支持页码与上一页/下一页；搜索、同人圈或完整性筛选变更回到第一页，删除后夹紧到有效页）、删除所选、二次确认清空全部。表头全选作用于当前筛选集全部记录（可跨页），页面显示选择范围与数量提示；跨页勾选会在删除确认框汇总数量，确认后一并删除。
 4. 管理页“导出 JSON”得到完整 AO3 Metadata Exchange 1.1 快照备份；“导出 CSV”得到当前合并结果的 27 列 CSV（UTF-8 BOM）。有筛选（关键词、同人圈或完整性）时导出整个筛选集（跨页全部结果，不仅是当前页），分页不影响导出范围。
-5. “导入备份”选择版本化 JSON 备份，兼容 Exchange 1.0/1.1，按作品 ID 合并快照；重复快照不重复保存，非空字段按来源规则互补而非整条覆盖。1.4.1 按 512 条分批写入但共享同一事务，任一记录校验或写入失败都会整批回滚，不留下部分写入；仍会一次性读取并解析整份 JSON，超大文件/超长作品史与低内存设备仍可能受限。
+5. “导入备份”选择版本化 JSON 备份，兼容 Exchange 1.0/1.1，按作品 ID 合并快照；重复快照不重复保存，非空字段按来源规则互补而非整条覆盖。此分支对不小于 2 MiB 的备份在专用线程分两遍读取，先找数组元素边界，再按最多 512 条、约 512 KiB 的批次解析，在同一事务写入。校验或写入失败会整批回滚。小文件仍按原方式解析。保持管理页开启，等导入完成再关闭。管理页按需加载完整详情。
 6. Python 侧：把扩展导出的 JSON 作为 `--bundle` 显式输入（例如 `uv run --locked ao3meta "exported-backup.json" "data/books" --bundle output`）；把 Python 生成的 `exchange.json` 在管理页“导入备份”恢复。详见 [README](../README.md)。
 
 ## 权限、隐私与边界（中文）
@@ -54,7 +57,7 @@
 2. Invoke the toolbar action “拾页”. The popup shows the detected page kind and count; press the capture button to save the current DOM.
 3. The popup reports added, duplicate, failed and total counts. The manager provides title/author search, fandom filter, 27-field detail view (including `collections`), completeness filters (all, published/unpublished, dated, collected/unnamed, pending detail), pagination (100 rows per page with page numbers and previous/next; filter changes reset to page 1 and deletion clamps to a valid page), selected deletion and two-step clear confirmation. The header checkbox selects the entire filtered set across pages; the UI shows the selection scope and count, and the delete confirmation sums all selected works across pages before deleting them together.
 4. Manager Export JSON produces an AO3 Metadata Exchange 1.1 snapshot backup; Export CSV produces the current merged 27-column CSV (UTF-8 BOM). Active search/fandom/completeness filters restrict both results and exports to the entire filtered set across all pages, not only the current page.
-5. Import backup accepts versioned Exchange 1.0/1.1 JSON, replays snapshots and merges by work ID; duplicate snapshots are not stored twice and non-null fields complement rather than overwrite the whole record. In 1.4.1 writes are processed in batches of 512 within one transaction, so any invalid record or write failure rolls back the entire import with no partial writes; the whole JSON is still parsed in memory, so very large files, very long work histories and low-memory devices remain constrained.
+5. Import backup accepts versioned Exchange 1.0/1.1 JSON, replays snapshots and merges by work ID; duplicate snapshots are not stored twice and non-null fields complement rather than overwrite the whole record. On this branch a dedicated worker indexes backups of 2 MiB or more, then parses batches of up to 512 items targeting 512 KiB. One transaction covers all batches. Invalid records or write failures roll back the entire import. Keep the manager open until it finishes. Smaller files use the original parser. Full details load on demand.
 6. Python side: pass an extension JSON backup directly to `--bundle`; import Python's `exchange.json` through the manager. See [README](../README.md).
 
 ## Permissions, privacy and limits (English)
