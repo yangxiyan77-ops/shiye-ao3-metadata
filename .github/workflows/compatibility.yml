@@ -2,6 +2,7 @@ name: Compatibility
 
 on:
   push:
+    branches-ignore: ['ci/perf-912c1ae']
   pull_request:
   workflow_dispatch:
 
