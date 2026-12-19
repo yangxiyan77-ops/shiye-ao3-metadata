@@ -1,7 +1,7 @@
 // Run from the project root: node browser-tests/import-bench.mjs <browser> <size> [extension-dir]
 // Only synthetic input and a disposable browser profile. Sampled JS heap is not process RSS.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {freemem} from 'node:os';
 import {setTimeout as wait} from 'node:timers/promises';
 import {start} from './browser.mjs';
@@ -17,6 +17,7 @@ try {
   const ev=await b.page('chrome-extension://'+id+'/manage.html');
   const call=method=>b.call(method,{},ev.sessionId);
   const version=(await b.call('Browser.getVersion')).product;
+  await b.call('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true},ev.sessionId);
   await ev(`(async()=>{
     globalThis.api=await import('./api.js');
     const base=${JSON.stringify(fixture)}, parts=['{"schema_version":"1.1","snapshots":['];
@@ -29,10 +30,28 @@ try {
     globalThis.file=new Blob([...parts,']}']);
   })()`);
   // Sample from outside the renderer. Count time spent importing until the transaction commits.
+  const bytes=await ev('file.size');
   async function measure(mode,expression){
     await call('HeapProfiler.collectGarbage');
     const before=(await call('Runtime.getHeapUsage')).usedSize;
-    let peak=before, samples=0;
+    let peak=before, samples=0, workerSamples=0, workerPeak=0, worker;
+    const expectsWorker=mode!=='library' && existsSync(dir+'/import-worker.js') && await ev('file.size>=2097152');
+    async function sampleWorker(){
+      if(!expectsWorker)return 0;
+      if(!worker){
+        worker=b.workers.keys().next().value;
+        if(!worker)return 0;
+      }
+      try{
+        const {usedSize}=await b.call('Runtime.getHeapUsage',{},worker);
+        workerSamples++;
+        workerPeak=Math.max(workerPeak,usedSize);
+        return usedSize;
+      }catch(error){
+        if(!await ev('globalThis.outcome'))throw error;
+        return 0;
+      }
+    }
     await ev(`globalThis.outcome=null;setTimeout(async()=>{
       try {
         const t=performance.now(), value=await (${expression});
@@ -42,11 +61,13 @@ try {
     const limit=Date.now()+180000;
     while(Date.now()<limit){
       const heap=await call('Runtime.getHeapUsage');
-      peak=Math.max(peak,heap.usedSize);samples++;
+      peak=Math.max(peak,heap.usedSize+await sampleWorker());samples++;
       const res=await ev('globalThis.outcome');
       if(res){
         if(res.error)throw Error(res.error);
-        console.log(JSON.stringify({version,n,mode,ms:res.ms,peakMiB:+(peak/2**20).toFixed(1),
+        if(expectsWorker)assert.ok(workerSamples,'missing worker heap samples');
+        console.log(JSON.stringify({version,n,bytes,mode,ms:res.ms,peakMiB:+(peak/2**20).toFixed(1),
+          workerSamples,workerPeakMiB:+(workerPeak/2**20).toFixed(1),
           startMiB:+(before/2**20).toFixed(1),samples,value:res.value}));
         return res.value;
       }

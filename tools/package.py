@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "extension"
 DIST = ROOT / "dist"
-FILES = "api.js dom.js i18n.js manage.html manage.js manifest.json messages.js model.js popup.html popup.js store.js ui.css".split()
+FILES = "api.js dom.js import-worker.js i18n.js manage.html manage.js manifest.json messages.js model.js popup.html popup.js store.js ui.css".split()
 GECKO_ID = "{40c84167-6199-4970-8334-d717823b5271}"
 
 

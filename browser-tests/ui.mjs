@@ -167,7 +167,7 @@ test('required UI files exist, are non-empty and extension directory has no extr
     assert.ok(files[path].trim().length > 100, `${path} 内容过短`);
   }
   const actual = readdirSync(join(ROOT, 'extension')).sort();
-  assert.deepEqual(actual, [...ALLOWED_EXTENSION_FILES,"api.js","manifest.json","dom.js","model.js","store.js"].sort());
+  assert.deepEqual(actual, [...ALLOWED_EXTENSION_FILES,"api.js","import-worker.js","manifest.json","dom.js","model.js","store.js"].sort());
 });
 
 test('popup HTML loads only its module, has no inline/unsafe markup and keeps 375px structure', () => {

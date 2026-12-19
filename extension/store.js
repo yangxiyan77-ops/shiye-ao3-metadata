@@ -164,7 +164,7 @@ async function transaction(mode,action){
   } finally {db.close()}
 }
 
-const BATCH=512;
+export const BATCH=512;
 // 按主键顺序分段读取。列表和 CSV 无须恢复历史快照，筛选导出仅展开命中作品。
 function scan(project,ids){
   const selected=ids && new Set(ids);
@@ -251,23 +251,40 @@ function combinedEntry(id,previous,incoming){
   return {id,format:2,observations,...merge(expandObservations(observations))};
 }
 
-function writeSnapshots(iterator, size){
+function writeSnapshots(iterator,size){
+  function* batches(){
+    for(;;){
+      const items=[];
+      while(items.length<BATCH){
+        const next=iterator.next();
+        if(next.done)break;
+        items.push(next.value);
+      }
+      if(!items.length)return;
+      yield items;
+    }
+  }
+  return writeBatches(batches(),size);
+}
+
+// 每次只消费一个批次。大文件的批次还受字节预算限制。
+export function writeBatches(batches,size){
   return transaction('readwrite',(db,done,guard)=>{
     let added=0, processed=0, initial=0, known;
     function batch(){
       const groups=new Map();
-      for(let i=0;i<BATCH;i++){
-        const {value:item,done:end}=iterator.next();
-        if(end)break;
+      const next=batches.next();
+      if(next.done){
+        done({added,duplicates:processed-added,total:initial+added});
+        return;
+      }
+      for(const item of next.value){
         const id=item.record.work_id;
         if(!groups.has(id))groups.set(id,[]);
         groups.get(id).push(item);
         processed++;
       }
-      if(!groups.size){
-        done({added,duplicates:processed-added,total:initial+added});
-        return;
-      }
+      if(!groups.size)throw Error('请检查 AO3 Exchange 版本及数据格式');
       // 最后一项请求成功后再提交下一组，避免一次排队数万条请求。
       let last;
       for(const [id,items] of groups){

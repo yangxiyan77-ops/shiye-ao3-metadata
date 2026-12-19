@@ -247,6 +247,8 @@ try {
   const imported=await loadBatch([...batch,batch[0]]);
   assert(imported.added===1024 && imported.duplicates===1 && (await api.library()).length===1024,'IMPORT140 import');
   await api.clearWorks();
+  const {largeImport}=await import('./large-import.js');
+  await largeImport(api,baseSnapshot);
   perfManager.remove();
   await browser.tabs.create({url:'about:blank#PASS'});
 }catch(e){await browser.tabs.create({url:'about:blank#'+encodeURIComponent(e.message)})}

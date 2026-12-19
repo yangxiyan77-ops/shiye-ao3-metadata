@@ -20,7 +20,17 @@ export function lastFailures(){
 export function observeFailures(callback){
   window.addEventListener('storage',e=>{if(e.key===failureKey) callback()});
 }
+// 小文件沿用原路径。大备份只传 Blob 引用，不在管理页复制文本或记录。
+function importLarge(file){
+  const worker=new Worker(new URL('./import-worker.js',import.meta.url),{type:'module'});
+  return new Promise((resolve,reject)=>{
+    worker.onerror=worker.onmessageerror=()=>reject(Error('本地存储未能完成写入'));
+    worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.value);
+    worker.postMessage(file);
+  }).finally(()=>worker.terminate());
+}
 export async function importFile(file){
+  if(file.size>=2*1024*1024)return importLarge(file);
   let payload;
   try{
     payload=JSON.parse((await file.text()).replace(/^\uFEFF/,''));

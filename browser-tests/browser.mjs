@@ -13,7 +13,7 @@ export async function start(exe, profile = mkdtempSync(join(tmpdir(),'ao3-check-
     '--remote-debugging-pipe','--enable-unsafe-extension-debugging',
     '--disable-background-networking','--disable-sync','--no-first-run',
     '--no-default-browser-check','about:blank'], {windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
-  const waiting = new Map();
+  const waiting = new Map(), workers = new Map();
   let index=0, buffer='';
   const decoder=new StringDecoder('utf8');
   child.stdio[4].on('data',chunk=>{
@@ -21,6 +21,10 @@ export async function start(exe, profile = mkdtempSync(join(tmpdir(),'ao3-check-
     buffer=parts.pop();
     for(const part of parts){
       const msg=JSON.parse(part);
+      if(msg.method==='Target.attachedToTarget' && msg.params.targetInfo.type==='worker'){
+        workers.set(msg.params.sessionId,msg.params.targetInfo.url);
+      }
+      if(msg.method==='Target.detachedFromTarget')workers.delete(msg.params.sessionId);
       waiting.get(msg.id)?.(msg);
     }
   });
@@ -59,5 +63,5 @@ export async function start(exe, profile = mkdtempSync(join(tmpdir(),'ao3-check-
     await call('Browser.close').catch(()=>child.kill());
     await done;
   }
-  return {call,profile,page,close,load:()=>call('Extensions.loadUnpacked',{path:resolve(extensionPath)})};
+  return {call,profile,page,close,workers,load:()=>call('Extensions.loadUnpacked',{path:resolve(extensionPath)})};
 }

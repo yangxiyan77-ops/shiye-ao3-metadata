@@ -1,5 +1,6 @@
 // Run only with test profiles. No active AO3 tabs or network navigation.
 import {start,pythonPath} from './browser.mjs';
+import {largeImport} from './large-import.mjs';
 import {checkLanguages} from './languages.mjs';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -528,6 +529,8 @@ try{
     assert.deepEqual([bulk.count,bulk.distinct,bulk.added,bulk.final],[1024,1024,1024,2048]);
     assert.deepEqual(bulk.picked,[2,1]);
     assert.deepEqual(bulk.flags,[true,true]);
+    assert.equal(await ev(`(${largeImport})(api,${JSON.stringify(sample.snapshots[0])})`),true);
+    console.log('Large file concurrent import, Unicode and late rollback ok');
     console.log('IMPORT140 cross-batch duplicate, rollback, concurrency, summary and count ok');
     console.log('PERF130 pagination, search cache, compact lossless storage ok');
   }finally{rmSync(tmp,{recursive:true,force:true})}

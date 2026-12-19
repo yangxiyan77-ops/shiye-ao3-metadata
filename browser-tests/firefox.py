@@ -35,6 +35,7 @@ with webdriver.Firefox(options=options, service=Service(os.getenv("GECKODRIVER")
                 if name != "manifest.json":
                     dst.writestr(name,src.read(name))
             dst.writestr("manifest.json",json.dumps(manifest))
+            dst.write(ROOT / "browser-tests" / "large-import.mjs", "large-import.js")
             dst.writestr("launch.js","browser.tabs.create({url:browser.runtime.getURL('check.html')})")
             dst.writestr("check.html",'<meta charset="utf-8"><body><script type="module" src="check.js"></script></body>')
             dst.write(ROOT / "browser-tests" / "dom.mjs", "dom-tests.js")

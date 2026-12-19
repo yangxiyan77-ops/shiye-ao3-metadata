@@ -115,3 +115,56 @@ test('decode leaves the supplied Exchange object untouched and merge tracks all 
   assert.deepEqual(Object.keys(result.selected),fields.filter(k=>one.record[k]!==null));
   assert.deepEqual(result.conflicts,[]);
 });
+
+import {indexBackup} from '../extension/import-worker.js';
+
+function scanBackup(json,chunk=17){
+  const bytes=new TextEncoder().encode(json);
+  const reads=[];
+  const {batches}=indexBackup((a,b)=>{
+    reads.push(b-a);
+    return bytes.subarray(a,b);
+  },bytes.length,chunk);
+  return {rows:Array.from(batches,items=>Array.from(items)),reads};
+}
+
+test('large backup scanner preserves UTF-8, escapes, BOM, reversed keys and nested values',()=>{
+  const item={...s,record:{...s.record,summary:'🌙 "a\\b", [ ] }',collections:['青,茶','A "B"']}};
+  const payload={other:[1,2],snapshots:[item,s],schema_version:'1.1',extras:{a:[]}};
+  const json='\uFEFF \n'+JSON.stringify(payload,null,2).replace('"snapshots"','"snap\\u0073hots"');
+  for(const step of [1,2,7,97,512]){
+    assert.deepEqual(scanBackup(json,step).rows.flat(),decode(payload));
+  }
+});
+
+test('large backup scanner supports plain arrays, legacy records, and validated empty backups',()=>{
+  const record={...s.record};
+  delete record.collections;
+  for(const payload of [[],[record,s.record],{schema_version:'1.0',snapshots:[{...s,record}]},
+    {schema_version:'1.1',snapshots:[]}]){
+    assert.deepEqual(scanBackup(JSON.stringify(payload)).rows.flat(),decode(payload));
+  }
+  assert.throws(()=>scanBackup('{"schema_version":"9","snapshots":[]}'));
+});
+
+test('large backup boundaries cap rows and bytes without reading the whole file',()=>{
+  const payload={schema_version:'1.1',snapshots:Array(1025).fill(s)};
+  const {rows}=scanBackup(JSON.stringify(payload),65536);
+  assert.deepEqual(rows.map(batch=>batch.length),[512,512,1]);
+  const big={...s.record,summary:'字'.repeat(35000)};
+  const json=JSON.stringify(Array(25).fill(big));
+  const split=scanBackup(json,512*1024);
+  assert.equal(split.rows.flat().length,25);
+  assert.ok(split.rows.every(batch=>batch.length<=5));
+  assert.ok(Math.max(...split.reads)<640*1024);
+});
+
+test('malformed JSON, late bad records, ambiguous arrays and batch-edge trailing commas fail',()=>{
+  const body=JSON.stringify(Array(512).fill(s)).slice(1,-1);
+  const wrap=list=>'{"schema_version":"1.1","snapshots":['+list+']}';
+  for(const raw of [wrap(body+','),wrap(body+',,{}'),wrap(body+',{}'),wrap(body)+'x',
+    wrap(body).slice(0,-2),'{"schema_version":"1.1","snapshots":[],"snapshots":[]}',
+    '[,]', '[{}{}]', '{"snapshots":["unterminated]}']){
+    assert.throws(()=>scanBackup(raw,32768));
+  }
+});
