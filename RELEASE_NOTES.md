@@ -1,17 +1,20 @@
-# 拾页 · Shiye — AO3 Metadata v1.4.1
+# 拾页 · Shiye — AO3 Metadata v1.5.0
 
-## 管理页窄屏修复 / Toolbar layout fix
+1.5.0 改进了大备份导入和重复导入。达到 2 MiB 的备份由本地线程分批处理，管理页按需读取详情。请等导入完成再关闭管理页。27 个字段、六种界面语言、Exchange 1.1 和 Python 1.2.2 保持兼容。
 
-修复了窄窗口放大到 150% 时，法语“删除所选”等较长按钮文字超出工具栏的问题。长标签现在可以换行。六种语言均有布局回归测试。
+Version 1.5.0 processes backups of 2 MiB or more in batches in a local worker and loads details on demand. Keep the manager open until import finishes. The 27 fields, six languages, Exchange 1.1 and Python 1.2.2 remain compatible.
 
-Long button labels such as the French “Delete selected” now wrap within the management toolbar on narrow screens at 150% zoom. All six languages have regression coverage.
+### 选择下载 / Downloads
 
-### 安装与升级 / Install and upgrade
+- [Chrome / Edge ZIP](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/releases/download/v1.5.0/shiye-1.5.0-chromium.zip) · 解压到固定目录。升级前清空所有筛选并导出完整 JSON，保留浏览器配置和原加载路径，覆盖文件后重新加载。不要先卸载。Back up the unfiltered library as JSON, replace files in the same folder and reload the extension.
+- [Firefox XPI](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/releases/download/v1.5.0/shiye-1.5.0-firefox-test.xpi) · **未签名，仅供临时测试，重启会移除。** Unsigned temporary add-on. Use an isolated profile and export before restarting.
+- [Python Wheel 1.2.2](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/releases/download/v1.5.0/ao3_metadata_extractor-1.2.2-py3-none-any.whl) · Python 3.11+，已安装 1.2.2 无需重装。No upgrade needed for 1.2.2.
+- [完整源码 / Source ZIP](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/releases/download/v1.5.0/shiye-1.5.0-source.zip) · [SHA256SUMS](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/releases/download/v1.5.0/SHA256SUMS)
 
-- **Chrome / Edge** · 下载 `shiye-1.4.1-chromium.zip`。升级前清空筛选并导出全库 JSON 备份，解压覆盖到原加载目录，在扩展管理页点“重新加载”。请勿卸载旧扩展。Back up the full library with filters cleared, extract over the existing folder and reload the extension in place.
-- **Firefox 140+** · `shiye-1.4.1-firefox-test.xpi` 仅供临时加载，未签名，重启会移除。Unsigned temporary test build only.
-- **Python 1.2.2** · 已安装此版本的用户无需更新。No Python update required.
+### 验证范围 / Test scope
 
-权限、IndexedDB、27 个字段及 Exchange 1.1 保持不变。No changes to permissions, storage or the exchange format.
+Windows 的 Chrome 和 Edge 同路径升级保留了 1,024 部作品、3,072 条历史快照和语言设置。Windows 三种浏览器均测试过 5 万部合成作品。Firefox 只验证了同会话临时升级。完整导出仍可能占用较多内存。
 
-[安装指南 / Installation](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/blob/v1.4.1/INSTALL_UPGRADE.md) · [修复分支测试 / Fix verification](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50259251974) · [已知限制 / Known limitations](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/blob/v1.4.1/KNOWN_LIMITATIONS.md)
+Automated checks covered Chrome, Edge and Firefox on Windows and macOS, plus Chrome and Firefox on Ubuntu. The 50,000-work runs used synthetic data on Windows. Capacity varies. Linux Edge, manual installation on macOS/Linux and signed Firefox upgrades remain unverified.
+
+[安装 / Install](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/blob/v1.5.0/INSTALL_UPGRADE.md) · [兼容性 / Compatibility](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/blob/v1.5.0/COMPATIBILITY_REPORT.md) · [已知限制 / Limitations](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/blob/v1.5.0/KNOWN_LIMITATIONS.md)

@@ -2,6 +2,13 @@
 
 本项目遵循语义化版本：浏览器扩展与 Python 工具可独立升级。AO3 Metadata Exchange 当前为 1.1（27 个字段，兼容导入 1.0）。
 
+## 1.5.0 — 2026-12-19 · 大备份与重复导入 / Large and repeated imports
+
+- 2 MiB 及以上的 JSON 由本地专用线程先扫描记录边界，再分批解析。所有批次共用一个事务，校验或写入失败时回滚。管理页按需读取详情。
+- 优化首次写入和相同快照的重复导入。按作品 ID 合并，保留不同时间、互动变化和详情补全的历史。现有 27 字段、Exchange 1.1、IndexedDB format 2、权限和 Python 1.2.2 均不变。
+- Large JSON backups now use a two-pass local worker. Imports remain atomic. The manager loads details on demand. Reimporting identical snapshots preserves distinct history. The Python package, exchange format and extension permissions are unchanged.
+- [安装升级 / Upgrade](INSTALL_UPGRADE.md) · [兼容性及未验证项 / Test scope](COMPATIBILITY_REPORT.md)
+
 ## 1.4.1 — 2026-12-18 · 管理页工具栏 / Management toolbar
 
 - 修复法语等长按钮标签在窄屏放大时溢出的问题。六种语言新增布局回归检查。

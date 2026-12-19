@@ -23,7 +23,7 @@
 8. `uv run python tools/package.py`：校验并生成 `dist/chromium.zip`、`dist/firefox.xpi` 与 `dist/firefox/` 目录。
 9. `npx --yes web-ext@10.10.0 lint --source-dir dist/firefox`：对 Firefox 打包目录执行 web-ext lint。
 10. 解析已安装浏览器路径，运行 Chrome、Firefox 集成测试；Windows/macOS 在检测到 Edge 时追加 Edge 集成测试。
-11. 上传并保留构建产物：`actions/upload-artifact@v4` 仅上传 `dist/chromium.zip` 与 `dist/firefox.xpi`（`if-no-files-found: error`，保留 14 天，名称 `shiye-extension-1.4.1-<os>`）。不上传源代码、内部文件、真实样本或日志。
+11. 上传并保留构建产物：`actions/upload-artifact@v4` 仅上传 `dist/chromium.zip` 与 `dist/firefox.xpi`（`if-no-files-found: error`，保留 14 天，名称 `shiye-extension-1.5.0-<os>`）。不上传源代码、内部文件、真实样本或日志。
 
 工作流不安装或升级浏览器，Chrome、Firefox、Edge 均使用 runner 上已安装的浏览器。工作流在公开干净仓库中运行时只接触合成测试数据（`shared/`、`examples/`、`tests/`、`browser-tests/`），不读取任何真实作品样本或用户配置。
 
@@ -75,3 +75,8 @@ uv run --with selenium==4.55.0 python browser-tests/firefox.py
 - 发布包需保留 [MIT 许可证](../LICENSE) 和版权信息。macOS 必须实际运行并通过 Chrome、Firefox 两项集成测试。
 
 - [v1.4.1 工具栏修复分支验证](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50259251974) 覆盖三系统布局回归，未重复大规模压力测试。
+
+
+## v1.5.0
+
+[候选代码验证](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50479157805) 覆盖 Windows、macOS、Ubuntu。最终 main 提交的运行链接见 [v1.5.0 Release](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/releases/tag/v1.5.0)。这些任务验证功能和打包，不能代替 [Windows 压力测试](../COMPATIBILITY_REPORT.md)。

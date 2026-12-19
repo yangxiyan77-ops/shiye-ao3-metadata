@@ -1,12 +1,12 @@
 # 已知限制与未验证项 / Known Limitations & Unverified Items
 
-本文档对应 Shiye v1.4.1（扩展 1.4.1，Python 1.2.2，Exchange 1.1）。请与 [COMPATIBILITY_REPORT.md](COMPATIBILITY_REPORT.md) 一并阅读。
+本文档对应 Shiye v1.5.0（扩展 1.5.0，Python 1.2.2，Exchange 1.1）。请与 [COMPATIBILITY_REPORT.md](COMPATIBILITY_REPORT.md) 一并阅读。
 
-## 未发布分支 / Unreleased changes
+## 大文件 / Large files
 
-当前分支只在用户发起导入时启动本地专用线程。2 MiB 及以上按两遍读取，批次按完整记录切分，单个超大快照仍须完整解析。内存还受外层属性、索引、同一作品的长历史、管理页列表及完整导出的影响。大型文件第一次导入可能略慢。下文有关整份文件解析的描述对应已发布 v1.4.1。
+2 MiB 起使用本地线程分两遍读取。分批时保留完整记录，单个大快照仍需完整解析。完整导出、长历史和超长摘要可能占用较多内存。导入期间请保持管理页开启。5 万条是合成样本测试规模，不是容量承诺。
 
-Large imports now use two passes in a local worker. Batch boundaries never split a record. Huge individual snapshots, envelope properties, indexes, long histories, list data and full exports can still consume substantial memory. First imports can take longer. The whole-file parsing notes below refer to the published release.
+Backups of at least 2 MiB are read in two passes. A single large snapshot still has to fit in memory. Long histories and full exports may require substantial memory. Keep the manager open during import. Results for 50,000 synthetic works do not guarantee a capacity limit.
 
 ## 1. 真实样本与页面覆盖 / Real samples & page coverage
 
@@ -18,12 +18,8 @@ Large imports now use two passes in a local worker. Batch boundaries never split
 
 ## 2. 平台与浏览器 / Platforms & browsers
 
-- **Windows 11 x64** 本地实际运行验证：Chrome 159.0.8154.59、Edge 159.0.4402.55、Firefox 159.0（本地 Playwright 缓存构建，未签名临时 XPI）。Windows 本机合成 5 万作品导入在 Chrome 与 Edge 均通过；Firefox 仅做功能回归，未跑大规模性能脚本。
-- **跨平台压力与集成复测**（[GitHub Actions 运行 50209715815](https://github.com/yangxiyan77-ops/shiye-ao3-metadata/actions/runs/50209715815)，测试分支 `ci/perf-77807d4`，对应 v1.4.0，v1.4.1 仅调整布局及版本号）**整体非全绿，用户已知限制并授权发布**：
-  - Ubuntu Chrome（159.0.8154.58）合成 5 万条导入、列表与快照通过；Ubuntu Edge 因 SUID 沙箱启动错误未能加载扩展，Linux Edge 未验证。
-  - macOS 15.8.3 Intel：Chrome/Edge 合成 5 万条与 `100 作品 × 100 轮` 快照场景通过；本轮 Intel 精确搜索与翻页观测耗时高于上一轮，需同环境重复确认，不能据此断言普遍退化。
-  - macOS 15.8.3 Apple 芯片（arm64）：Chrome/Edge 合成 1 万条与快照场景通过；5 万条在导入前被测试脚本的空闲内存保护（可用内存低于 1.6 GiB 时跳过）拦截，因此 5 万条未完成、对应云端任务显示失败，不能当作通过或优化后内存上限结论。
-  - Firefox 未跑 5 万/大规模压力脚本。
+- Windows 的 Chrome、Edge 通过同目录升级重启及 5 万条合成导入。Firefox 在 Windows 通过临时加载、同会话升级及 5 千、1 万、5 万条测试。没有验证签名版跨重启升级。
+- macOS 三种浏览器、Ubuntu Chrome 和 Firefox 通过云端功能测试。Linux Edge、原生缩放人工检查及本轮 macOS/Linux 的原地升级和 Firefox 三档压力测试未验证。
 - **其他平台**：macOS/Linux 仅云端自动化与合成数据结果，个人设备、图形界面手动安装、其他 Linux 发行版仍待验证。
 - **Firefox**：仅临时未签名 XPI 测试通过；未验证 Mozilla 正式签名、AMO 发布、重启后临时附加组件保留（重启会移除）、真实工具栏点击、系统下载落盘。正式分发需 Mozilla 签名。
 - **Safari、iOS、Android 及移动端** 本轮不支持。
@@ -39,7 +35,7 @@ Large imports now use two passes in a local worker. Batch boundaries never split
 - 数据保存在当前浏览器配置的 IndexedDB；更换配置文件、卸载或移动扩展目录可能使原数据不可用。**升级/重启/卸载前请导出 JSON 备份**。
 - 管理页每页显示 100 条以限制 DOM；表头全选覆盖当前筛选集全部记录（跨页），页面显示选择范围与数量提示，删除确认框汇总全部已选记录数量。筛选/搜索变更回到第一页，删除后当前页夹紧到有效范围；筛选导出包含整个筛选集。
 - IndexedDB 采用 format 2 紧凑无损存储（同作品重复观测共享未变化内容，独立保留来源、原始时间、互动变化与详情补全）。**1.3.0 及更早扩展不能直接读取 format 2**；升级或降级前请先导出完整 JSON 备份（清空筛选后导出整个库，CSV 不能用于恢复），并在独立浏览器配置中用完整 Exchange 备份恢复，禁止直接覆盖后继续使用原库。
-- 1.4.0 批量导入按 512 条分批但共享一个 IDB 读写事务，校验或写入失败整批回滚，不保留部分写入；但仍会一次性读取并解析整份 JSON，超大数据文件、单作品超长历史与低内存设备仍可能受限，不是无限流式导入，也没有提升或移除内存保护阈值。
+- 同一次导入的所有批次使用一个 IndexedDB 事务。无效记录或写入错误会使整次导入回滚。相同内容的不同采集时间会保留，长期采集仍会增加备份大小。
 - 管理页“全选”作用于当前筛选集全部记录（可跨页），筛选/搜索变更会重置第一页，删除会夹紧到有效页；筛选导出为整个筛选集，不只是当前页。升级前导出完整库请先清空筛选。
 - 性能实测为合成数据、单机或隔离云端测量，不代表所有设备、浏览器或真实数据规模的容量保证；堆采样不包含浏览器进程总内存，超大数据量导入/导出仍受浏览器内存与 IndexedDB 限制。v1.4.0 的 Windows 与跨平台实测数字和未完成项见 COMPATIBILITY_REPORT.md 与发布说明。
 
