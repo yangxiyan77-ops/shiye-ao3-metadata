@@ -1,0 +1,95 @@
+name: Offline library stress
+on:
+  push:
+    branches: ['ci/perf-d5e8bb2']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    name: ${{ matrix.os }} / ${{ matrix.browser }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            browser: chrome
+          - os: ubuntu-22.04
+            browser: edge
+          - os: macos-15
+            browser: chrome
+          - os: macos-15
+            browser: edge
+          - os: macos-15-intel
+            browser: chrome
+          - os: macos-15-intel
+            browser: edge
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run isolated extension benchmarks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          uname -sm > results/platform.txt
+          node -v >> results/platform.txt
+          if [[ "$RUNNER_OS" = macOS ]]; then
+            sw_vers >> results/platform.txt
+            chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+            edge='/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+          else
+            cat /etc/os-release >> results/platform.txt
+            chrome="$(command -v google-chrome || command -v google-chrome-stable)"
+            edge="$(command -v microsoft-edge || command -v microsoft-edge-stable || true)"
+          fi
+          cat results/platform.txt
+          name='${{ matrix.browser }}'
+          bin="${!name}"
+          if [[ -z "$bin" || ! -x "$bin" ]]; then
+            echo "::error::$name is not installed on this image"
+            exit 1
+          fi
+          if [[ "$RUNNER_OS" = Linux ]]; then
+            readlink -f "$bin"
+            "$bin" --version
+            if [[ "$name" = edge && -x /opt/microsoft/msedge/msedge ]]; then
+              bin=/opt/microsoft/msedge/msedge
+            fi
+          fi
+          echo "Testing $bin"
+          node -e 'console.log("Memory before stress", require("node:os").freemem(), require("node:os").totalmem())'
+          # Try the largest data set on a fresh runner. Keep the memory guard and
+          # test storage and smaller sizes even when that scale cannot run.
+          mkdir baseline
+          git archive bd1c41c83009d0bbb8416b56068d99adc004b7d9 extension | tar -x -C baseline
+          large=0
+          node browser-tests/run-stress.mjs "$bin" "$name" 50000 || large=$?
+          failed=0
+          for mode in 5000 10000 storage; do
+            node browser-tests/run-stress.mjs "$bin" "$name" "$mode" || failed=1
+          done
+          for version in current baseline; do
+            dir=extension
+            if [[ "$version" = baseline ]]; then dir=baseline/extension; fi
+            node browser-tests/import-bench.mjs "$bin" 50000 "$dir" api | tee "results/$version-api.jsonl" || failed=1
+            node browser-tests/import-bench.mjs "$bin" 10000 "$dir" manager | tee "results/$version-manager.jsonl" || failed=1
+          done
+          exit $((large || failed))
+      - name: Preserve measurements even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stress-${{ matrix.os }}-${{ matrix.browser }}
+          path: results/
+          retention-days: 7
+          if-no-files-found: error
