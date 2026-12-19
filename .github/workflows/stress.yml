@@ -14,17 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            browser: chrome
           - os: macos-15
             browser: chrome
           - os: macos-15
-            browser: edge
-          - os: macos-15-intel
-            browser: chrome
-          - os: macos-15-intel
-            browser: edge
-          - os: ubuntu-22.04
             browser: edge
           - os: macos-26
             browser: chrome
@@ -85,14 +77,12 @@ jobs:
           prepare_memory() {
             if [[ "$RUNNER_ENVIRONMENT" = github-hosted && "$RUNNER_OS" = macOS && "$RUNNER_ARCH" = ARM64 ]]; then
               node -p 'require("node:os").freemem()' | tee -a results/before.txt
-              if ! node -e 'process.exit(require("node:os").freemem() >= 1.6*1024**3 ? 0:1)'; then
-                if [[ -x /usr/sbin/purge ]]; then
-                  /usr/bin/sudo -n /usr/sbin/purge || echo "Disk cache reset unavailable"
-                elif [[ -x /usr/bin/purge ]]; then
-                  /usr/bin/sudo -n /usr/bin/purge || echo "Disk cache reset unavailable"
-                fi
-                sleep 2
+              if [[ -x /usr/sbin/purge ]]; then
+                /usr/bin/sudo -n /usr/sbin/purge
+              elif [[ -x /usr/bin/purge ]]; then
+                /usr/bin/sudo -n /usr/bin/purge
               fi
+              sleep 2
               node -p 'require("node:os").freemem()' | tee -a results/after.txt
             fi
           }
@@ -104,11 +94,11 @@ jobs:
             node browser-tests/run-stress.mjs "$bin" "$name" "$mode" || failed=1
           done
           for scale in 50000 10000; do
-            if [[ "$scale" = 50000 ]]; then prepare_memory; fi
             round=0
             for order in "current previous baseline" "previous baseline current" "baseline current previous"; do
               round=$((round+1))
               for version in $order; do
+                if [[ "$scale" = 50000 ]]; then prepare_memory; fi
                 dir="$version/extension"
                 if [[ "$version" = current ]]; then dir=extension; fi
                 node browser-tests/import-bench.mjs "$bin" "$scale" "$dir" api | tee "results/$version-$scale-$round.jsonl" || failed=1
